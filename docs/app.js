@@ -899,7 +899,12 @@ function drawActs(T, g, managing) {
   if (T.mode !== 'trade') T.draft = null;
   T.acts.hidden = !managing;
   const button = (mode, pic, label) => el(`button.btn.${mode}`, { type: 'button', disabled: !open[mode], ariaPressed: String(T.mode === mode), onclick: () => setMode(T.mode === mode ? null : mode) }, mark(pic), label);
-  if (managing) T.acts.replaceChildren(button('trade', 'swap', t('trade')), button('build', 'house', t('build')), button('sell', 'house', t('sell')), button('mortgage', 'fund', t('mortgage')));
+  // The Build button also says how many houses and towers the bank has left for everyone.
+  const build = button('build', 'house', t('build')), left = t('supplyLeft', { houses: g.houses, towers: g.towers });
+  build.append(el('span.supply', { ariaHidden: 'true' }, ...['house', 'tower'].map(k => el(`span.${k}` + (g[k + 's'] ? '' : '.out'), {}, mark(k), String(g[k + 's'])))));
+  build.title = left;
+  build.ariaLabel = `${t('build')}. ${left}`;
+  if (managing) T.acts.replaceChildren(button('trade', 'swap', t('trade')), build, button('sell', 'house', t('sell')), button('mortgage', 'fund', t('mortgage')));
 }
 const modeHint = T => (T.mode ? t({ trade: 'pickTrade', build: 'pickBuild', sell: 'pickSell', mortgage: 'pickMortgage' }[T.mode]) : '');
 function drawStatus(T, g) {

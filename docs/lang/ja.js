@@ -42,7 +42,7 @@ export default {
   youWin: 'あなたの勝ち', wins: '{name} の勝ち', winText: '他の全員が破産しました', playAgain: 'もう一度遊ぶ', backToRoom: '部屋に戻る', seeBoard: 'ボードを見る', result: '結果', waitAgain: 'ホストの再開を待っています。', worth: '総資産 {n}',
 
   back: '戻る', landsOf: '{name} の土地', owned: '所有', notOwned: '未所有', owner: '所有者', nobody: 'なし', price: '価格', rent: '賃料', fullCity: 'エリア独占', houses: ['', '家1軒', '家2軒', '家3軒', '家4軒', 'タワー'], houseCost: '家・タワー', mortgage: '抵当', mortgaged: '抵当中',
-  build: '建てる', sell: '売る', buyHouse: '家を買う', buyTower: 'タワーを買う', sellHouse: '家を売る', sellTower: 'タワーを売る', sellAll: 'すべて売る', clear: '返済', needArea: '{area}をすべて所有すると建てられます。', nStations: ['', '1駅', '2駅', '3駅', '4駅'], nUtilities: ['', '公共事業1つ', '公共事業2つ', '公共事業3つ'], nSights: ['', '1か所', '2か所', '3か所'], timesLands: '{n}×土地数', rentNow: '現在の賃料', timesDice: '出目×{n}',
+  build: '建てる', supplyLeft: '銀行の残り：家 {houses}、タワー {towers}', sell: '売る', buyHouse: '家を買う', buyTower: 'タワーを買う', sellHouse: '家を売る', sellTower: 'タワーを売る', sellAll: 'すべて売る', clear: '返済', needArea: '{area}をすべて所有すると建てられます。', nStations: ['', '1駅', '2駅', '3駅', '4駅'], nUtilities: ['', '公共事業1つ', '公共事業2つ', '公共事業3つ'], nSights: ['', '1か所', '2か所', '3か所'], timesLands: '{n}×土地数', rentNow: '現在の賃料', timesDice: '出目×{n}',
   cities: { la: 'ロサンゼルス', taipei: '台北', saopaulo: 'サンパウロ', tokyo: '東京', london: 'ロンドン', moscow: 'モスクワ', madrid: 'マドリード', delhi: 'ニューデリー' }, utilities: '公共事業',
   // Areas and lands, in the same order as the English list in strings.js.
   boards: {

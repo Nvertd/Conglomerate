@@ -42,7 +42,7 @@ export default {
   youWin: '你贏了', wins: '{name} 獲勝', winText: '其他人都破產了', playAgain: '再玩一次', backToRoom: '回到房間', seeBoard: '看棋盤', result: '結果', waitAgain: '等待房主再次開始。', worth: '身價 {n}',
 
   back: '返回', landsOf: '{name} 的土地', owned: '已擁有', notOwned: '未擁有', owner: '擁有者', nobody: '無', price: '價格', rent: '租金', fullCity: '整個區域', houses: ['', '1 棟房屋', '2 棟房屋', '3 棟房屋', '4 棟房屋', '大樓'], houseCost: '房屋或大樓', mortgage: '抵押', mortgaged: '已抵押',
-  build: '蓋', sell: '賣', buyHouse: '買房屋', buyTower: '買大樓', sellHouse: '賣房屋', sellTower: '賣大樓', sellAll: '全部賣出', clear: '贖回', needArea: '擁有整個{area}才能在這裡蓋。', nStations: ['', '1 座車站', '2 座車站', '3 座車站', '4 座車站'], nUtilities: ['', '1 項公用事業', '2 項公用事業', '3 項公用事業'], nSights: ['', '擁有 1 個', '擁有 2 個', '擁有 3 個'], timesLands: '{n} × 土地數', rentNow: '目前租金', timesDice: '骰子 × {n}',
+  build: '蓋', supplyLeft: '銀行剩餘：房屋 {houses}、大樓 {towers}', sell: '賣', buyHouse: '買房屋', buyTower: '買大樓', sellHouse: '賣房屋', sellTower: '賣大樓', sellAll: '全部賣出', clear: '贖回', needArea: '擁有整個{area}才能在這裡蓋。', nStations: ['', '1 座車站', '2 座車站', '3 座車站', '4 座車站'], nUtilities: ['', '1 項公用事業', '2 項公用事業', '3 項公用事業'], nSights: ['', '擁有 1 個', '擁有 2 個', '擁有 3 個'], timesLands: '{n} × 土地數', rentNow: '目前租金', timesDice: '骰子 × {n}',
   cities: { la: '洛杉磯', taipei: '台北', saopaulo: '聖保羅', tokyo: '東京', london: '倫敦', moscow: '莫斯科', madrid: '馬德里', delhi: '新德里' }, utilities: '公用事業',
   // Areas and lands, in the same order as the English list in strings.js.
   boards: {
