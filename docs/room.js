@@ -1,5 +1,5 @@
 // The referee: one Room per game code, run by the Cloudflare Durable Object.
-import { newGame, act, advance, actor, alive, quiet, START, SALARY, SALES, MODES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { newGame, act, advance, actor, alive, quiet, START, SALARY, SALES, MODES, CITIES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { TRAITS, LEVELS, TOP, levelOf } from './traits.js';
 import { randomName } from './names.js';
 
@@ -33,12 +33,12 @@ export class Room {
     this.later = later ?? ((fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); });
     this.players = data?.players ?? []; // key is private to its owner; id is public. Bots have no key and are always online
     this.owner = data?.owner ?? null; // who created the room
-    this.game = data?.game ?? null;
+    this.game = data?.game?.city ? data.game : null; // games from before cities had their own boards can't go on
     this.nextId = data?.nextId ?? 1;
     this.nextNo = data?.nextNo ?? 1;
     this.first = data?.first ?? null; // who started the last game
     this.pick = data?.pick ?? null; // player id the host chose to go first, or null for random
-    this.rules = data?.rules ?? { start: START.normal, salary: SALARY.normal, sale: SALES[0], mode: MODES[0] };
+    this.rules = data?.rules?.city ? data.rules : { start: START.normal, salary: SALARY.normal, sale: SALES[0], mode: MODES[0], city: CITIES[0] };
     this.traits = data?.traits ?? { ...LEVELS[3] }; // how the bots play: a level, or adjusted by hand
     this.minds = data?.minds ?? {}; // what each bot carries through a game
     this.clock = data?.clock ?? null; // when the running countdown ends
@@ -148,7 +148,7 @@ export class Room {
         this.game = newGame(ids, { ...this.rules, first: start, no: this.nextNo++ }, this.rnd);
         this.clock = null;
         this.minds = Object.fromEntries(here.filter(x => x.bot).map(x => [x.id, this.bots.newMind(x.style)]));
-        this.log(`start ${ids.join(' ')} first=${this.first} ${this.rules.mode} ${this.rules.sale} start=${this.rules.start} salary=${this.rules.salary} bots=${here.filter(x => x.bot).map(x => x.id).join(' ') || 'none'} level=${levelOf(this.traits) ?? JSON.stringify(this.traits)}`);
+        this.log(`start ${ids.join(' ')} first=${this.first} ${this.rules.city} ${this.rules.mode} ${this.rules.sale} start=${this.rules.start} salary=${this.rules.salary} bots=${here.filter(x => x.bot).map(x => x.id).join(' ') || 'none'} level=${levelOf(this.traits) ?? JSON.stringify(this.traits)}`);
         this.moved();
         break;
       }
@@ -163,6 +163,7 @@ export class Room {
         if (Number.isFinite(msg.salary)) r.salary = setting(SALARY, msg.salary);
         if (SALES.includes(msg.sale)) r.sale = msg.sale;
         if (MODES.includes(msg.mode)) r.mode = msg.mode;
+        if (CITIES.includes(msg.city)) r.city = msg.city;
         break;
       }
       case 'bot': {

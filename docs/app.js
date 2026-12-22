@@ -1,4 +1,4 @@
-import { BOARDS, CARDS, SETS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLAYERS, MAX_PLAYERS, MAX_OFFERS, actor, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, isLand, landsOf, loanOf, members, ownerOf, ownsSet, sellGain, sellsAll, total, worth } from './game.js';
+import { BOARDS, CARDS, SETS, COLORS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLAYERS, MAX_PLAYERS, MAX_OFFERS, actor, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, isLand, landsOf, loanOf, members, ownerOf, ownsSet, sellGain, sellsAll, total, worth } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, money, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
@@ -69,9 +69,12 @@ const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h
 
 
 const mark = key => { const e = el('span.mark', { ariaHidden: 'true' }); e.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[key]}</svg>`; return e; };
-const placeName = key => t('places')[key], cityName = set => t('cities')[set];
+// Areas and lands are named after the city in play: the area first, then its lands along the board.
+const names = city => t('boards')[city ?? state?.game?.city ?? 'taipei'];
+const placeName = (key, city) => { const [, set, n] = key.match(/^(\D+)(\d)$/) ?? []; return set ? names(city)[set][n] : t('places')[key]; };
+const areaName = (set, city) => names(city)[set]?.[0] ?? t('utilities');
 // One land as a small card. The home page uses it too.
-const landCard = (sq, tag = 'button') => el(`${tag}.card.c-${sq.set}`, {}, el('span.band', {}, cityName(sq.set)), el('span.title', {}, placeName(sq.k)), CITIES[sq.set] ? '' : mark(sq.t === 'airport' ? 'airport' : sq.k), el('span.cost', {}, money(sq.price)));
+const landCard = (sq, tag = 'button') => el(`${tag}.card.c-${sq.set}`, {}, el('span.band', {}, areaName(sq.set)), el('span.title', {}, placeName(sq.k)), COLORS[sq.set] ? '' : mark(sq.t === 'station' ? 'station' : sq.k), el('span.cost', {}, money(sq.price)));
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 function setDie(d, n) {
   if (d.n === n) return d;
@@ -490,6 +493,9 @@ function firstPicker(host) {
   return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')), el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, option(null), state.players.filter(p => p.online).map(p => option(p.id))));
 }
 
+const cityPicker = (host, send, shown) => !host ? shown(t('city'), t('cities')[state.rules.city])
+  : el('.first-pick', {}, el('p.muted', {}, t('city')), el('.segment.cities', { role: 'group', ariaLabel: t('city') }, CITIES.map(c => el('button', { type: 'button', ariaPressed: String(state.rules.city === c), onclick: () => send({ city: c }) }, t('cities')[c]))));
+
 // The rules of the room. The host sets them; the others see the current choice.
 function rulesPicker(host) {
   const { rules } = state, send = part => net.send({ t: 'rules', ...part });
@@ -506,7 +512,7 @@ function rulesPicker(host) {
     const step = (n, sign, name) => el('button.btn', { type: 'button', ariaLabel: `${label}: ${name}`, disabled: n < 0 ? rules[key] <= range.min : rules[key] >= range.max, onclick: () => send({ [key]: rules[key] + n }) }, sign);
     return el('.first-pick', {}, el('p.muted', {}, label), el('.amount', {}, step(-by, '\u2212', t('less')), field, step(by, '+', t('more'))));
   };
-  return [choice('mode', t('mode'), MODES, t('modes'), t('modeHints')), choice('sale', t('sale'), SALES, t('sales'), t('saleHints')),
+  return [cityPicker(host, send, shown), choice('mode', t('mode'), MODES, t('modes'), t('modeHints')), choice('sale', t('sale'), SALES, t('sales'), t('saleHints')),
     el('.two', {}, amount('start', t('startCash'), START, 100), amount('salary', t('salary'), SALARY, 50))];
 }
 
@@ -607,13 +613,13 @@ function buildTable(g) {
     e.style.gridArea = `${row} / ${col}`;
     e.houses = el('span.houses');
     e.append(...(land ? [el('span.band', {}, e.houses)] : []), el('span.nm', {}, placeName(sq.k)),
-      ...(CITIES[sq.set] ? [] : [mark(sq.t === 'airport' ? 'airport' : sq.t === 'tax' ? 'tax' : sq.k)]), ...(sq.price || sq.n ? [el('span.pr', {}, money(sq.price ?? sq.n))] : []));
+      ...(COLORS[sq.set] ? [] : [mark(sq.t === 'station' ? 'station' : sq.t === 'tax' ? 'tax' : sq.k)]), ...(sq.price || sq.n ? [el('span.pr', {}, money(sq.price ?? sq.n))] : []));
     e.about = { at, by: () => e };
     return e;
   });
-  // City names run along the inside of the board, beside their lands.
-  const labels = Object.keys(CITIES).map(set => {
-    const list = members(g, set), a = spot(list[0]), z = spot(list.at(-1)), e = el(`span.city.s-${a.side}.c-${set}`, {}, cityName(set));
+  // Area names run along the inside of the board, beside their lands.
+  const labels = Object.keys(COLORS).map(set => {
+    const list = members(g, set), a = spot(list[0]), z = spot(list.at(-1)), e = el(`span.area.s-${a.side}.c-${set}`, {}, areaName(set));
     const [r1, r2, c1, c2] = [Math.min(a.row, z.row), Math.max(a.row, z.row), Math.min(a.col, z.col), Math.max(a.col, z.col)];
     e.style.gridArea = a.side === 'b' ? `10 / ${c1} / 11 / ${c2 + 1}` : a.side === 't' ? `2 / ${c1} / 3 / ${c2 + 1}` : a.side === 'l' ? `${r1} / 2 / ${r2 + 1} / 3` : `${r1} / 10 / ${r2 + 1} / 11`;
     return e;
@@ -636,7 +642,7 @@ function buildTable(g) {
   });
   T.info = el('.details.window', { ariaLive: 'polite' });
   T.view = el('.game', {},
-    el('header.top', {}, T.debug = el('span'), el('button.link.tool', { type: 'button', title: t('lands'), ariaLabel: t('lands'), onclick: () => landsWindow() }, mark('lands'), el('span.word', {}, t('lands'))),
+    el('header.top', {}, el('b.cityname', {}, t('cities')[g.city]), T.debug = el('span'), el('button.link.tool', { type: 'button', title: t('lands'), ariaLabel: t('lands'), onclick: () => landsWindow() }, mark('lands'), el('span.word', {}, t('lands'))),
       tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), languageButton(), themeButton()),
     el('.table', {}, T.board, el('.side.of' + n, {}, [...T.people].sort((a, b) => a.order - b.order).map(P => P.root))), T.info);
   screen(T.view);
@@ -650,9 +656,9 @@ function deed(at) {
   if (!isLand(sq)) return [el('.deedhead', {}, mark(sq.t === 'tax' ? 'tax' : sq.k), el('b', {}, placeName(sq.k))), el('p', {}, t('about')[sq.t === 'card' ? sq.k : sq.t].replace('{n}', money(sq.t === 'go' ? g.salary : sq.n ?? 0)))];
   const live = l && !l.mortgaged, whole = l && ownsSet(g, l.owner, sq.set), count = l ? members(g, sq.set).filter(x => ownerOf(g, x) === l.owner).length : 0;
   const rents = sq.t === 'street' ? [line(t('rent'), money(sq.rent[0]), live && !whole), line(t('fullCity'), money(sq.rent[0] * 2), live && whole && !l.houses), ...[1, 2, 3, 4, 5].map(n => line(t('houses')[n], money(sq.rent[n]), live && l.houses === n))]
-    : sq.t === 'airport' ? [1, 2, 3, 4].map(n => line(t('nAirports')[n], money(25 * 2 ** (n - 1)), live && count === n))
+    : sq.t === 'station' ? [1, 2, 3, 4].map(n => line(t('nStations')[n], money(25 * 2 ** (n - 1)), live && count === n))
     : [1, 2].map(n => line(t('nUtilities')[n], t('timesDice', { n: n === 1 ? 4 : 10 }), live && count === n));
-  return [el(`.deedhead.c-${sq.set}`, {}, CITIES[sq.set] ? '' : mark(sq.t === 'airport' ? 'airport' : sq.k), el('div', {}, el('small', {}, cityName(sq.set)), el('b', {}, placeName(sq.k)))),
+  return [el(`.deedhead.c-${sq.set}`, {}, COLORS[sq.set] ? '' : mark(sq.t === 'station' ? 'station' : sq.k), el('div', {}, el('small', {}, areaName(sq.set)), el('b', {}, placeName(sq.k)))),
     el('table', {}, rents),
     el('dl', {}, [[t('price'), money(sq.price)], [t('mortgage'), money(loanOf(sq))], sq.build && [t('houseCost'), money(sq.build)],
       [t('owner'), l ? el('span.ownedby', {}, face(g.seats[l.owner].id), nameOf(g.seats[l.owner].id)) : t('nobody')]].filter(Boolean).map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
@@ -705,29 +711,37 @@ function drawInfo() {
   T.info.style.top = Math.max(gap, Math.min(innerHeight - h - gap, y)) + 'px';
 }
 
-// A land as a small tile in a player's list, colored by its city.
-function mini(at) {
-  const g = state.game, sq = board(g)[at], l = g.lands[at], e = el(`button.mini.c-${sq.set}` + (l?.mortgaged ? '.loan' : ''), { type: 'button', ariaLabel: `${placeName(sq.k)}, ${cityName(sq.set)}${l?.mortgaged ? ', ' + t('mortgaged') : ''}${l?.houses ? ', ' + t('houses')[l.houses] : ''}`, onclick: () => look(at, e) },
-    l?.houses === 5 ? mark('tower') : l?.houses ? el('b', {}, String(l.houses)) : CITIES[sq.set] ? '' : mark(sq.t === 'airport' ? 'airport' : sq.k));
+// A land as a small tile in a player's list, colored by its area. Gray while they don't own it.
+function mini(at, i) {
+  const g = state.game, sq = board(g)[at], l = g.lands[at]?.owner === i ? g.lands[at] : null;
+  const e = el(`button.mini.c-${sq.set}` + (!l ? '.none' : l.mortgaged ? '.loan' : ''), { type: 'button', ariaLabel: `${placeName(sq.k)}, ${areaName(sq.set)}, ${l ? t('owned') : t('notOwned')}${l?.mortgaged ? ', ' + t('mortgaged') : ''}${l?.houses ? ', ' + t('houses')[l.houses] : ''}`, onclick: () => look(at, e) },
+    l?.houses === 5 ? mark('tower') : l?.houses ? el('b', {}, String(l.houses)) : COLORS[sq.set] ? '' : mark(sq.t === 'station' ? 'station' : sq.k));
   e.about = { at, by: () => e };
   return e;
 }
+const allLands = g => SETS.flatMap(set => members(g, set));
+// Every land of the city, one column per area, as one player holds it.
+const holdings = i => bySet(allLands(state.game)).map(([set, ats]) => el(`.group.c-${set}` + (ownsSet(state.game, i, set) ? '.whole' : ''), {}, ats.map(at => mini(at, i))));
 const bySet = list => { const g = state.game, sets = new Map(); for (const at of list) { const { set } = board(g)[at]; sets.set(set, [...(sets.get(set) ?? []), at]); } return [...sets]; };
 // A land with its name, for the lists and for trades.
-function chip(at, tag = 'span') {
-  const g = state.game, sq = board(g)[at], l = g.lands[at];
+function chip(at, tag = 'span', held = true) {
+  const g = state.game, sq = board(g)[at], l = held ? g.lands[at] : null;
   return el(`${tag}.chip.c-${sq.set}` + (l?.mortgaged ? '.loan' : ''), { title: l?.mortgaged ? t('mortgaged') : '' }, el('i'), el('span', {}, placeName(sq.k)), l?.houses ? el('b.hs', {}, l.houses === 5 ? mark('tower') : [String(l.houses), mark('house')]) : '');
 }
-// Every land by color, or only one player's. Choosing one opens its card in the same window.
-function landsWindow(i = null) {
-  const g = state.game, all = board(g).flatMap((sq, at) => (isLand(sq) ? [at] : [])).sort((a, b) => SETS.indexOf(board(g)[a].set) - SETS.indexOf(board(g)[b].set) || a - b);
-  const list = i === null ? all : landsOf(g, i), box = el('.landlist');
-  const show = () => box.replaceChildren(...(list.length ? bySet(list).map(([set, ats]) => el('section', {}, el(`h3.c-${set}`, {}, cityName(set)), ats.map(at => {
-    const l = state.game.lands[at], b = el('button.landrow', { type: 'button', onclick: () => { box.replaceChildren(el('.details', {}, deed(at)), el('button.btn', { type: 'button', onclick: show }, t('lands'))); } }, chip(at), i === null && l ? face(state.game.seats[l.owner].id) : '', el('span.muted', {}, money(board(g)[at].price)));
-    return b;
-  }))) : [el('p.muted', {}, t('noLands'))]));
+// One list of every land for each player, or for only one. Lands they don't own are gray.
+// Choosing one opens its card in the same window.
+function landsWindow(only = null) {
+  const g = state.game, n = g.seats.length, seats = only === null ? g.seats.map((_, k) => (table.mine + k) % n) : [only], box = el('.landlist' + (only === null ? '' : '.one'));
+  const row = (at, i) => {
+    const mine = ownerOf(state.game, at) === i;
+    return el('button.landrow' + (mine ? '' : '.none'), { type: 'button', ariaLabel: `${placeName(board(g)[at].k)}, ${mine ? t('owned') : t('notOwned')}`, onclick: () => box.replaceChildren(el('.details', {}, deed(at)), el('button.btn', { type: 'button', onclick: show }, t('lands'))) }, chip(at, 'span', mine));
+  };
+  const show = () => box.replaceChildren(...seats.map(i => el('section', { ariaLabel: t('landsOf', { name: seatName(i) }) }, el('header', {}, face(state.game.seats[i].id), el('b', {}, seatName(i)), el('small.muted', {}, t('worth', { n: money(worth(state.game, i)) }))),
+    bySet(allLands(state.game)).map(([set, ats]) => el('.arealist' + (ownsSet(state.game, i, set) ? '.whole' : '') + `.c-${set}`, {}, el('small', {}, areaName(set)), ats.map(at => row(at, i)))))));
   show();
-  dialog(el('h2', {}, i === null ? t('lands') : t('landsOf', { name: seatName(i) })), i === null ? '' : el('p.muted', {}, t('worth', { n: money(worth(g, i)) })), box, close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close')))).classList.add('wide');
+  const d = dialog(el('h2', {}, t('cities')[g.city]), box, close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+  d.classList.add('wide');
+  d.style.setProperty('--n', seats.length);
 }
 
 // ---- Trading -------------------------------------------------------------------
@@ -748,7 +762,7 @@ function tradeWindow(to, start) {
     const pass = s.passes.length ? el('button.chip', { type: 'button', ariaPressed: String(!!x.passes), onclick: e => { x.passes = x.passes ? 0 : 1; e.currentTarget.ariaPressed = String(!!x.passes); paint(); } }, PASS_ICON(), el('span', {}, t('jailPass'))) : '';
     const step = (by, sign, name) => el('button.btn', { type: 'button', ariaLabel: `${label}: ${name}`, onclick: () => set(x.cash + by) }, sign);
     const lands = landsOf(g, i).filter(at => canTrade(g, i, at));
-    return colored(el('.tradecol', {}, el('p', {}, el('b', {}, label), el('small.muted', {}, money(s.cash))), el('.amount', {}, step(-50, '\u2212', t('less')), field, step(50, '+', t('more'))), lands.map(toggle), pass, !lands.length && !pass && el('small.muted', {}, t('noLands'))), i);
+    return colored(el('.tradecol', {}, el('p', {}, el('b', {}, label), el('small.muted', {}, money(s.cash))), el('.amount', {}, step(-50, '\u2212', t('less')), field, step(50, '+', t('more'))), lands.map(toggle), pass, !lands.length && !pass && el('small.muted', {}, t('nothing'))), i);
   };
   T.offer?.close();
   const d = T.offer = dialog(el('h2', {}, t('tradeWith', { name: seatName(to) })), el('.tradecols', {}, column(me, t('youGive'), draft.give), column(to, t('youGet'), draft.get)), hint,
@@ -879,9 +893,9 @@ function drawMid(T, g, myTurn) {
       say(t('auction'), by === null ? t('noBids') : mine ? t('leading') : t('topBid', { name: seatName(by) }));
       const box = el('.lot', {}, c, el('.high', {}, by === null ? el('b', {}, money(0)) : [face(g.seats[by].id), el('b', {}, money(bid))]));
       if (g.clock) ring(box, g.clock.left, g.clock.ms);
-      const steps = can ? [10, 50, 100].map(n => bid + n).filter(n => n <= g.seats[me].cash) : [];
-      if (can && !steps.length) steps.push(g.seats[me].cash);
-      show = [box, el('.bids', {}, can ? [...steps.map(n => button(money(n), () => act({ t: 'bid', at, n }), '.bid')), button(t('fold'), () => act({ t: 'fold', at }))] : el('small.muted', {}, mine ? '' : out ? t('folded') : t('cantBid')))];
+      const steps = can ? [10, 30, 50].filter(n => bid + n <= g.seats[me].cash) : [];
+      if (can && !steps.length) steps.push(g.seats[me].cash - bid);
+      show = [box, el('.bids', {}, can ? [...steps.map(n => button([el('b', {}, `+${n}`), el('small', {}, money(bid + n))], () => act({ t: 'bid', at, n: bid + n }), '.bid')), button(t('fold'), () => act({ t: 'fold', at }))] : el('small.muted', {}, mine ? '' : out ? t('folded') : t('cantBid')))];
       break;
     }
     case 'card': {
@@ -988,7 +1002,7 @@ function drawTable() {
     if (P.sig !== sig || !P.lands.firstChild) {
       P.sig = sig;
       P.lands.ariaLabel = t('landsOf', { name: nameOf(P.id) });
-      P.lands.replaceChildren(...(list.length ? bySet(list).map(([set, ats]) => el(`.group.c-${set}` + (ownsSet(g, P.i, set) ? '.whole' : ''), {}, ats.map(mini))) : [el('small.muted', {}, t('noLands'))]));
+      P.lands.replaceChildren(...holdings(P.i));
     }
   });
   const flowing = moved && !first && ['pay', 'traded'].includes(g.phase) && g.now.moves;
@@ -1014,7 +1028,7 @@ function drawResult(T, g, over) {
   const host = state.you === state.host, enough = state.players.filter(p => p.online).length >= MIN_PLAYERS, w = g.seats[g.winner];
   const person = s => el('.wperson', {}, face(s.id), el('span.pname', {}, nameOf(s.id)));
   T.result = el('.veil' + (seen ? '.seen' : ''), { hidden: !!T.hide }, el('.result', { role: 'dialog', ariaLabel: t('result') },
-    el('.won', {}, person(w), el('.estate', {}, el('b', {}, money(w.cash)), el('.lands', {}, bySet(landsOf(g, g.winner)).map(([set, ats]) => el(`.group.c-${set}` + (ownsSet(g, g.winner, set) ? '.whole' : ''), {}, ats.map(mini)))))),
+    el('.won', {}, person(w), el('.estate', {}, el('b', {}, money(w.cash)), el('.lands', {}, holdings(g.winner)))),
     el('div', {}, el('h2', {}, w.id === state.you ? t('youWin') : t('wins', { name: nameOf(w.id) })), el('p.muted', {}, t('winText'))),
     el('.losers', {}, g.seats.filter(s => s !== w).sort((a, b) => b.out - a.out).map(person)),
     host ? el('.row', {}, el('button.btn.primary', { disabled: !enough, onclick: () => net.send({ t: 'start' }) }, t('playAgain')), el('button.btn', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')))

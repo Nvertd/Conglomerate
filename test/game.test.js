@@ -29,12 +29,12 @@ test('both boards', () => {
       assert.ok(s.rent.every((r, i) => !i || r > s.rent[i - 1]));
     }
   }
-  const { classic, cities } = G.BOARDS;
+  const { classic, full } = G.BOARDS;
   assert.equal(classic.filter(G.isLand).length, 28);
   assert.equal(classic.filter(G.isLand).reduce((n, s) => n + s.price, 0), 5690);
-  assert.equal(cities.filter(G.isLand).length, 36);
-  assert.ok(!cities.some(s => ['card', 'tax'].includes(s.t)));
-  for (const set of Object.keys(G.CITIES)) assert.equal(G.members({ mode: 'cities' }, set).length, ['moscow', 'la'].includes(set) ? 3 : 4);
+  assert.equal(full.filter(G.isLand).length, 36);
+  assert.ok(!full.some(s => ['card', 'tax'].includes(s.t)));
+  for (const set of Object.keys(G.COLORS)) assert.equal(G.members({ mode: 'full' }, set).length, ['pink', 'yellow'].includes(set) ? 3 : 4);
 });
 
 test('rent', () => {
@@ -169,7 +169,7 @@ test('every card', () => {
     if (c.jail) assert.deepEqual([s.at, s.jail, change], [10, 1, 0]);
     else if (c.pass) { assert.deepEqual(s.passes, [deck]); assert.equal(g.decks[deck].length, size - 1); }
     else if (c.to != null) { assert.equal(s.at, c.to); assert.equal(change, (c.to < from ? 200 : 0) - (c.to === 5 ? 200 : 0)); }
-    else if (c.near) { assert.deepEqual([s.at, change], c.near === 'airport' ? [25, -400] : [28, 0]); }
+    else if (c.near) { assert.deepEqual([s.at, change], c.near === 'station' ? [25, -400] : [28, 0]); }
     else if (c.back) assert.equal(s.at, from - 3);
     else if (c.fix) { assert.equal(change, -(8 * c.fix[0] + c.fix[1])); for (const n of c.fix) assert.ok(text.includes('$' + n)); }
     else if (c.each) { assert.equal(change, 2 * c.each); assert.ok(text.includes('$' + Math.abs(c.each))); }
@@ -229,7 +229,7 @@ test('full games of random moves in every setting stay sound', () => {
   let r = 0, ended = 0;
   for (const mode of G.MODES) for (const sale of G.SALES) for (const n of [2, 3, 4, 5, 6]) {
     const T = table(n), { room } = T;
-    T.say(0, { t: 'rules', mode, sale, start: 500, salary: r++ % 2 ? 0 : 200 });
+    T.say(0, { t: 'rules', mode, sale, city: G.CITIES[r % 8], start: 500, salary: r++ % 2 ? 0 : 200 });
     T.say(0, { t: 'start' });
     const g = room.game;
     assert.deepEqual([g.mode, g.sale, g.start], [mode, sale, 500]);
@@ -243,8 +243,8 @@ test('full games of random moves in every setting stay sound', () => {
 test('rules, limits and turns come from the host only', () => {
   const T = table(3), { room } = T;
   T.say(1, { t: 'rules', start: 3000 }); assert.equal(room.rules.start, 1500);
-  T.say(0, { t: 'rules', start: 99999, salary: 33, sale: 'x', mode: 'constructor' });
-  assert.deepEqual(room.rules, { start: 5000, salary: 50, sale: 'choose', mode: 'classic' });
+  T.say(0, { t: 'rules', start: 99999, salary: 33, sale: 'x', mode: 'constructor', city: 'length' });
+  assert.deepEqual(room.rules, { start: 5000, salary: 50, sale: 'choose', mode: 'classic', city: 'la' });
   T.say(0, { t: 'rules', start: NaN, salary: '9' }); assert.equal(room.rules.start, 5000);
   T.say(0, { t: 'first', id: 'p2' }); T.say(1, { t: 'start' }); assert.equal(room.game, null);
   T.say(0, { t: 'start' }); assert.equal(room.game.turn, 1);
@@ -311,6 +311,8 @@ test('bots: seats, levels, traits', () => {
   assert.equal(room.join('k'.repeat(20), { name: 'Late' }), null, 'a friend takes a bot\u2019s seat');
   assert.equal(room.players.filter(p => p.bot).length, 3);
 });
+// The person turns trades down at first. If they always did, no area
+// might ever be completed, and a few games would never end.
 test('one person and bots play whole games at every level and with odd traits', () => {
   let r = 0;
   for (const traits of [...Object.values(LEVELS), Object.fromEntries(TRAITS.map(k => [k, 0])), Object.fromEntries(TRAITS.map(k => [k, 10]))]) for (const mode of G.MODES) {
@@ -321,8 +323,8 @@ test('one person and bots play whole games at every level and with odd traits', 
     const g = room.game;
     for (let s = 0; g.phase !== 'over'; s++) {
       assert.ok(s < 60000, 'ends');
-      if (T.jobs.size && !(g.phase === 'debt' && G.actor(g) === 0)) T.tick();
-      else { assert.equal(G.actor(g), 0, 'a bot never stalls'); T.say(0, { t: { roll: 'roll', offer: g.seats[0].cash > 400 ? 'buy' : 'leave', end: 'end', trade: 'decline', debt: 'quit' }[g.phase] }); }
+      if (T.jobs.size && !(G.actor(g) === 0 && (g.phase === 'debt' || (g.phase === 'trade' && g.round > 60)))) T.tick();
+      else { assert.equal(G.actor(g), 0, 'a bot never stalls'); T.say(0, { t: { roll: 'roll', offer: g.seats[0].cash > 400 ? 'buy' : 'leave', end: 'end', trade: g.round > 60 ? 'accept' : 'decline', debt: 'quit' }[g.phase] }); }
       sound(g);
     }
     assert.ok(!room.lines.some(l => l.includes('refused')));
@@ -342,9 +344,19 @@ test('every language has every text, with the same blanks', () => {
     const mine = new Map(flat(STRINGS[tag])), en = flat(STRINGS.en);
     assert.deepEqual([...mine.keys()].sort(), en.map(([k]) => k).sort(), tag);
     for (const [k, v] of en) assert.equal(blanks(mine.get(k)), blanks(v), `${tag} ${k}`);
-    const { places, cities, traits, traitHints } = STRINGS[tag];
-    for (const b of Object.values(G.BOARDS)) for (const s of b) assert.ok(places[s.k], s.k);
-    for (const s of G.SETS) assert.ok(cities[s], s);
+    const { places, cities, boards, traits, traitHints } = STRINGS[tag];
+    for (const b of Object.values(G.BOARDS)) for (const s of b) if (s.t !== 'street' && s.t !== 'station') assert.ok(places[s.k], s.k);
+    // Every city names each area and all of its lands, once.
+    for (const c of G.CITIES) {
+      assert.ok(cities[c], c);
+      const names = [];
+      for (const set of [...Object.keys(G.COLORS), 'station']) {
+        const list = boards[c][set];
+        assert.equal(list.length - 1, G.members({ mode: 'full' }, set).length, `${c} ${set}`);
+        names.push(...list.slice(1));
+      }
+      assert.equal(new Set(names).size, 34, c);
+    }
     for (const k of TRAITS) assert.ok(traits[k] && traitHints[k], k);
   }
   // Every text the page asks for exists.

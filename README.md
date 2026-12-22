@@ -1,13 +1,13 @@
 # Conglomerate
 
-An online city trading board game for 2 to 6 friends or bots, made by Nvertd with Claude. Buy lands in
-eight cities, build houses and towers, trade, and be the last player who is not bankrupt.
+An online city trading board game for 2 to 6 friends or bots, made by Nvertd with Claude. Pick one of
+eight cities, buy its lands, build houses and towers, trade, and be the last player who is not bankrupt.
 
 Play: https://nvertd.github.io/Conglomerate/
 
 The host sets the starting balance, the cash for passing Go, what happens to unowned land (buy or
-auction, auction only, no auction) and the board. **Cities only** has no chance or tax squares: their
-eight squares become extra lands, so that every city is one unbroken row.
+auction, auction only, no auction) and the board. **Land only** has no chance or tax squares: their
+eight squares become extra lands, so that every area is one unbroken row. The city changes the names, not the prices.
 
 ## Credit
 
@@ -26,7 +26,7 @@ Durable Object per room rolls the dice and checks every move.
 | `docs/room.js` | The referee: players, turns, timing |
 | `docs/net.js` | Connection to the server |
 | `docs/app.js`, `docs/style.css`, `docs/icons.js` | Interface and drawings |
-| `docs/strings.js` | All text, with the names of cities and lands |
+| `docs/strings.js` | All text, with the names of the areas and lands of all eight cities |
 | `docs/traits.js` | What makes a bot good or bad, and the five levels |
 | `worker/bot.js` | How the bots choose their moves |
 | `worker/index.js` | Cloudflare wrapper around `room.js` |

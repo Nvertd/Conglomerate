@@ -3,63 +3,65 @@ export const MIN_PLAYERS = 2, MAX_PLAYERS = 6;
 export const START = { min: 500, max: 5000, step: 100, normal: 1500 }; // starting balance
 export const SALARY = { min: 0, max: 1000, step: 50, normal: 200 };    // cash each time around
 export const SALES = ['choose', 'auction', 'none']; // unowned land: buy or auction, always auction, buy or leave it
-export const MODES = ['classic', 'cities'];         // cities: no chance or tax squares, eight extra lands
+export const MODES = ['classic', 'full'];           // full: no chance or tax squares, eight extra lands
 export const BAIL = 50, JAIL = 10, MIN_RAISE = 10, MAX_OFFERS = 5;
 
 // ---- The board ---------------------------------------------------------------
-// One color per city, from the cheapest to the dearest. build: price of one house.
-export const CITIES = { delhi: 50, saopaulo: 50, moscow: 100, madrid: 100, taipei: 150, la: 150, tokyo: 200, london: 200 };
-export const SETS = [...Object.keys(CITIES), 'airport', 'utility'];
+// Every city uses the same squares and prices. Only the names differ, and those are in strings.js.
+export const CITIES = ['la', 'taipei', 'saopaulo', 'tokyo', 'london', 'moscow', 'madrid', 'delhi'];
+// One color per area of the city, from the cheapest to the dearest. The value is the price of one house.
+export const COLORS = { brown: 50, sky: 50, pink: 100, orange: 100, red: 150, yellow: 150, green: 200, blue: 200 };
+export const SETS = [...Object.keys(COLORS), 'station', 'utility'];
 // rent: alone, then with 1 to 4 houses, then with a tower.
-const street = (k, set, price, ...rent) => ({ t: 'street', k, set, price, rent, build: CITIES[set] });
-const airport = k => ({ t: 'airport', k, set: 'airport', price: 200 });
+const street = (k, set, price, ...rent) => ({ t: 'street', k, set, price, rent, build: COLORS[set] });
+const station = k => ({ t: 'station', k, set: 'station', price: 200 });
 const utility = k => ({ t: 'utility', k, set: 'utility', price: 150 });
 const card = deck => ({ t: 'card', k: deck }), tax = (k, n) => ({ t: 'tax', k, n });
 const CLASSIC = [
   { t: 'go', k: 'go' },
-  street('chandni', 'delhi', 60, 2, 10, 30, 90, 160, 250), card('fund'),
-  street('connaught', 'delhi', 60, 4, 20, 60, 180, 320, 450), tax('incomeTax', 200), airport('north'),
-  street('liberdade', 'saopaulo', 100, 6, 30, 90, 270, 400, 550), card('chance'),
-  street('madalena', 'saopaulo', 100, 6, 30, 90, 270, 400, 550),
-  street('paulista', 'saopaulo', 120, 8, 40, 100, 300, 450, 600),
+  street('brown1', 'brown', 60, 2, 10, 30, 90, 160, 250), card('fund'),
+  street('brown3', 'brown', 60, 4, 20, 60, 180, 320, 450), tax('incomeTax', 200), station('station1'),
+  street('sky1', 'sky', 100, 6, 30, 90, 270, 400, 550), card('chance'),
+  street('sky3', 'sky', 100, 6, 30, 90, 270, 400, 550),
+  street('sky4', 'sky', 120, 8, 40, 100, 300, 450, 600),
   { t: 'jail', k: 'jail' },
-  street('arbat', 'moscow', 140, 10, 50, 150, 450, 625, 750), utility('power'),
-  street('gorky', 'moscow', 140, 10, 50, 150, 450, 625, 750),
-  street('tverskaya', 'moscow', 160, 12, 60, 180, 500, 700, 900), airport('east'),
-  street('malasana', 'madrid', 180, 14, 70, 200, 550, 750, 950), card('fund'),
-  street('granvia', 'madrid', 180, 14, 70, 200, 550, 750, 950),
-  street('salamanca', 'madrid', 200, 16, 80, 220, 600, 800, 1000),
+  street('pink1', 'pink', 140, 10, 50, 150, 450, 625, 750), utility('power'),
+  street('pink2', 'pink', 140, 10, 50, 150, 450, 625, 750),
+  street('pink3', 'pink', 160, 12, 60, 180, 500, 700, 900), station('station2'),
+  street('orange1', 'orange', 180, 14, 70, 200, 550, 750, 950), card('fund'),
+  street('orange3', 'orange', 180, 14, 70, 200, 550, 750, 950),
+  street('orange4', 'orange', 200, 16, 80, 220, 600, 800, 1000),
   { t: 'parking', k: 'parking' },
-  street('ximending', 'taipei', 220, 18, 90, 250, 700, 875, 1050), card('chance'),
-  street('daan', 'taipei', 220, 18, 90, 250, 700, 875, 1050),
-  street('xinyi', 'taipei', 240, 20, 100, 300, 750, 925, 1100), airport('south'),
-  street('venice', 'la', 260, 22, 110, 330, 800, 975, 1150),
-  street('hollywood', 'la', 260, 22, 110, 330, 800, 975, 1150), utility('water'),
-  street('beverly', 'la', 280, 24, 120, 360, 850, 1025, 1200),
+  street('red1', 'red', 220, 18, 90, 250, 700, 875, 1050), card('chance'),
+  street('red3', 'red', 220, 18, 90, 250, 700, 875, 1050),
+  street('red4', 'red', 240, 20, 100, 300, 750, 925, 1100), station('station3'),
+  street('yellow1', 'yellow', 260, 22, 110, 330, 800, 975, 1150),
+  street('yellow2', 'yellow', 260, 22, 110, 330, 800, 975, 1150), utility('water'),
+  street('yellow3', 'yellow', 280, 24, 120, 360, 850, 1025, 1200),
   { t: 'arrest', k: 'arrest' },
-  street('asakusa', 'tokyo', 300, 26, 130, 390, 900, 1100, 1275),
-  street('shibuya', 'tokyo', 300, 26, 130, 390, 900, 1100, 1275), card('fund'),
-  street('ginza', 'tokyo', 320, 28, 150, 450, 1000, 1200, 1400), airport('west'), card('chance'),
-  street('covent', 'london', 350, 35, 175, 500, 1100, 1300, 1500), tax('luxuryTax', 100),
-  street('knightsbridge', 'london', 400, 50, 200, 600, 1400, 1700, 2000),
+  street('green1', 'green', 300, 26, 130, 390, 900, 1100, 1275),
+  street('green2', 'green', 300, 26, 130, 390, 900, 1100, 1275), card('fund'),
+  street('green4', 'green', 320, 28, 150, 450, 1000, 1200, 1400), station('station4'), card('chance'),
+  street('blue2', 'blue', 350, 35, 175, 500, 1100, 1300, 1500), tax('luxuryTax', 100),
+  street('blue4', 'blue', 400, 50, 200, 600, 1400, 1700, 2000),
 ];
-// Without chance and tax there are eight empty squares. Each joins the city beside it, so every
-// city becomes one unbroken row: four lands, or three around a utility.
-// London would earn twice as much with four lands at full rent, so its rents come down.
+// Without chance and tax there are eight empty squares. Each joins the area beside it, so every
+// area becomes one unbroken row: four lands, or three around a utility.
+// Blue would earn twice as much with four lands at full rent, so its rents come down.
 const EXTRA = {
-  2: street('hauz', 'delhi', 60, 4, 20, 60, 180, 320, 450),
-  4: street('khan', 'delhi', 80, 6, 30, 90, 270, 400, 500),
-  7: street('pinheiros', 'saopaulo', 100, 6, 30, 90, 270, 400, 550),
-  17: street('latina', 'madrid', 180, 14, 70, 200, 550, 750, 950),
-  22: street('dihua', 'taipei', 220, 18, 90, 250, 700, 875, 1050),
-  33: street('akihabara', 'tokyo', 300, 26, 130, 390, 900, 1100, 1275),
-  36: street('notting', 'london', 330, 28, 150, 450, 1000, 1200, 1400),
-  37: street('covent', 'london', 350, 30, 160, 470, 1050, 1250, 1450),
-  38: street('chelsea', 'london', 370, 32, 170, 490, 1100, 1300, 1500),
-  39: street('knightsbridge', 'london', 400, 40, 200, 550, 1200, 1400, 1600),
+  2: street('brown2', 'brown', 60, 4, 20, 60, 180, 320, 450),
+  4: street('brown4', 'brown', 80, 6, 30, 90, 270, 400, 500),
+  7: street('sky2', 'sky', 100, 6, 30, 90, 270, 400, 550),
+  17: street('orange2', 'orange', 180, 14, 70, 200, 550, 750, 950),
+  22: street('red2', 'red', 220, 18, 90, 250, 700, 875, 1050),
+  33: street('green3', 'green', 300, 26, 130, 390, 900, 1100, 1275),
+  36: street('blue1', 'blue', 330, 28, 150, 450, 1000, 1200, 1400),
+  37: street('blue2', 'blue', 350, 30, 160, 470, 1050, 1250, 1450),
+  38: street('blue3', 'blue', 370, 32, 170, 490, 1100, 1300, 1500),
+  39: street('blue4', 'blue', 400, 40, 200, 550, 1200, 1400, 1600),
 };
-export const BOARDS = { classic: CLASSIC, cities: CLASSIC.map((sq, i) => EXTRA[i] ?? sq) };
-export const SUPPLY = { classic: { houses: 32, towers: 12 }, cities: { houses: 44, towers: 16 } };
+export const BOARDS = { classic: CLASSIC, full: CLASSIC.map((sq, i) => EXTRA[i] ?? sq) };
+export const SUPPLY = { classic: { houses: 32, towers: 12 }, full: { houses: 44, towers: 16 } };
 export const board = g => BOARDS[g.mode];
 export const isLand = sq => !!sq.set;
 const membersOf = Object.fromEntries(MODES.map(m => [m, Object.fromEntries(SETS.map(s => [s, BOARDS[m].flatMap((sq, i) => (sq.set === s ? [i] : []))]))]));
@@ -70,8 +72,8 @@ export const members = (g, set) => membersOf[g.mode][set];
 // each: from every other player, or to them when negative. fix: per house and per tower.
 export const CARDS = {
   chance: {
-    top: { to: 39 }, go: { to: 0 }, taipei: { to: 24 }, moscow: { to: 11 }, fly: { to: 5 },
-    plane1: { near: 'airport' }, plane2: { near: 'airport' }, util: { near: 'utility' },
+    top: { to: 39 }, go: { to: 0 }, red: { to: 24 }, pink: { to: 11 }, fly: { to: 5 },
+    plane1: { near: 'station' }, plane2: { near: 'station' }, util: { near: 'utility' },
     dividend: { n: 50 }, pass: { pass: true }, back: { back: 3 }, arrest: { jail: true },
     repairs: { fix: [25, 100] }, speeding: { n: -15 }, chair: { each: -50 }, loan: { n: 150 },
   },
@@ -90,9 +92,9 @@ function shuffle(list, rnd) {
   for (let i = list.length - 1; i > 0; i--) { const j = rnd(i + 1); [list[i], list[j]] = [list[j], list[i]]; }
   return list;
 }
-export function newGame(ids, { first = 0, no = 1, start = START.normal, salary = SALARY.normal, sale = 'choose', mode = 'classic' } = {}, rnd = chance) {
+export function newGame(ids, { first = 0, no = 1, start = START.normal, salary = SALARY.normal, sale = 'choose', mode = 'classic', city = CITIES[0] } = {}, rnd = chance) {
   return {
-    no, mode, start, salary, sale, turn: first, round: 1, begins: first, phase: 'roll', dice: null, doubles: 0, again: false, offers: 0, rolls: 0,
+    no, mode, city, start, salary, sale, turn: first, round: 1, begins: first, phase: 'roll', dice: null, doubles: 0, again: false, offers: 0, rolls: 0,
     seats: ids.map(id => ({ id, cash: start, at: 0, jail: 0, passes: [], out: 0 })), // jail: which try comes next. out: the order of leaving
     lands: {}, // square -> { owner, houses (5 is a tower), mortgaged }
     ...SUPPLY[mode], decks: Object.fromEntries(DECKS.map(d => [d, shuffle(Object.keys(CARDS[d]), rnd)])),
@@ -118,7 +120,7 @@ export const worth = (g, i) => g.seats[i].cash + landsOf(g, i).reduce((n, at) =>
 export function rentAt(g, at, dice = 7, special = false) {
   const sq = board(g)[at], l = g.lands[at];
   if (!l || l.mortgaged) return 0;
-  if (sq.t === 'airport') return 25 * 2 ** (members(g, 'airport').filter(x => ownerOf(g, x) === l.owner).length - 1) * (special ? 2 : 1);
+  if (sq.t === 'station') return 25 * 2 ** (members(g, 'station').filter(x => ownerOf(g, x) === l.owner).length - 1) * (special ? 2 : 1);
   if (sq.t === 'utility') return dice * (special || ownsSet(g, l.owner, 'utility') ? 10 : 4);
   return l.houses ? sq.rent[l.houses] : sq.rent[0] * (ownsSet(g, l.owner, sq.set) ? 2 : 1);
 }

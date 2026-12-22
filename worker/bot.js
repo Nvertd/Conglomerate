@@ -9,7 +9,7 @@ export const STYLES = {
   builder: { guard: -.7, bid: 0, deals: 0, likes: {} },
   saver: { guard: .9, bid: -.25, deals: -.3, likes: {} },
   dealer: { guard: 0, bid: -.05, deals: .6, likes: {} },
-  collector: { guard: -.2, bid: .3, deals: 0, likes: { airport: .6, utility: .5 } },
+  collector: { guard: -.2, bid: .3, deals: 0, likes: { station: .6, utility: .5 } },
 };
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 // What a bot carries through one game. refused: trades that were turned down, not asked again for a while.
@@ -17,16 +17,16 @@ export const newMind = style => ({ style, asked: -9, refused: {}, taste: Object.
 
 const LAND = .028; // how often a visitor's turn ends on a given square
 const FAIR = 25;   // what a trade must bring to be worth the trouble
-const BONUS = { airport: [0, 30, 110, 300, 600], utility: [0, 0, 60] };
+const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60] };
 
-// What owning a whole city adds to the price of its lands: rent with three houses for the rest of
+// What owning a whole area adds to the price of its lands: rent with three houses for the rest of
 // the game, less the houses. visits: how many times rivals will still pass by.
-function cityBonus(g, set, cash) {
+function areaBonus(g, set, cash) {
   const list = members(g, set), sq = board(g)[list[0]], cost = 3 * sq.build * list.length, visits = 18 + 18 * (alive(g).length - 1);
   const rent = list.reduce((n, at) => n + board(g)[at].rent[3], 0) * LAND * visits;
   return Math.max(rent - cost, sq.price * .5) * Math.min(1, .45 + cash / cost / 2);
 }
-// How well a player stands, in cash. see: the share of the city bonus the bot takes into account.
+// How well a player stands, in cash. see: the share of the area bonus the bot takes into account.
 function standing(g, i, see, fond) {
   const cash = g.seats[i].cash;
   let sum = cash;
@@ -38,7 +38,7 @@ function standing(g, i, see, fond) {
     else {
       const others = new Set(list.map(at => ownerOf(g, at)).filter(o => o !== i));
       const near = mine.length === list.length ? 1 : others.size > 1 ? .05 : (mine.length / list.length) ** 2 * (others.has(null) ? .5 : .3);
-      v += cityBonus(g, set, cash) * near * see;
+      v += areaBonus(g, set, cash) * near * see;
     }
     sum += v * fond(set);
   }
@@ -77,7 +77,7 @@ export function think(g, i, traits, mind = newMind()) {
     return given(i) + envy * Math.max(0, ...alive(g).filter(x => x !== i).map(x => given(x) - b[at].price));
   };
   const least = list => list.sort((x, y) => x[1] - y[1])[0]?.[0];
-  // The cheapest way to raise cash: spare lands first, then houses, then lands of full cities.
+  // The cheapest way to raise cash: spare lands first, then houses, then lands of full areas.
   const raise = () => {
     const mine = landsOf(g, i), full = at => b[at].t === 'street' && members(g, b[at].set).every(x => ownerOf(g, x) === i);
     const spare = least(mine.filter(at => canMortgage(g, i, at) && !full(at)).map(at => [at, rentAt(g, at) * 10 - loanOf(b[at]) * .2 + members(g, b[at].set).filter(x => ownerOf(g, x) === i).length * 40]));
@@ -153,7 +153,7 @@ export function think(g, i, traits, mind = newMind()) {
   }
   return say({ t: 'roll' }, 650);
 
-  // Looks for a swap that finishes or advances one of its own cities and still pleases the other side.
+  // Looks for a swap that finishes or advances one of its own areas and still pleases the other side.
   function bestTrade() {
     let top = null;
     for (const o of alive(g)) if (o !== i) {
