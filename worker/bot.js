@@ -1,0 +1,181 @@
+// Chooses a bot's moves. How well it plays is set by six traits, described in docs/traits.js. The
+// lower levels make the mistakes people make, never random ones.
+// Everything on the table is public, and no bot sees hidden cards.
+import { SETS, BAIL, JAIL, MIN_RAISE, act, actor, alive, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, landsOf, loanOf, members, ownerOf, raisable, rentAt } from '../docs/game.js';
+import { strengths } from '../docs/traits.js';
+
+// Personalities: how much more or less each keeps back, bids and trades, and what it is fond of.
+export const STYLES = {
+  builder: { guard: -.7, bid: 0, deals: 0, likes: {} },
+  saver: { guard: .9, bid: -.25, deals: -.3, likes: {} },
+  dealer: { guard: 0, bid: -.05, deals: .6, likes: {} },
+  collector: { guard: -.2, bid: .3, deals: 0, likes: { airport: .6, utility: .5 } },
+};
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+// What a bot carries through one game. refused: trades that were turned down, not asked again for a while.
+export const newMind = style => ({ style, asked: -9, refused: {}, taste: Object.fromEntries(SETS.map(s => [s, +gauss().toFixed(2)])) });
+
+const LAND = .028; // how often a visitor's turn ends on a given square
+const FAIR = 25;   // what a trade must bring to be worth the trouble
+const BONUS = { airport: [0, 30, 110, 300, 600], utility: [0, 0, 60] };
+
+// What owning a whole city adds to the price of its lands: rent with three houses for the rest of
+// the game, less the houses. visits: how many times rivals will still pass by.
+function cityBonus(g, set, cash) {
+  const list = members(g, set), sq = board(g)[list[0]], cost = 3 * sq.build * list.length, visits = 18 + 18 * (alive(g).length - 1);
+  const rent = list.reduce((n, at) => n + board(g)[at].rent[3], 0) * LAND * visits;
+  return Math.max(rent - cost, sq.price * .5) * Math.min(1, .45 + cash / cost / 2);
+}
+// How well a player stands, in cash. see: the share of the city bonus the bot takes into account.
+function standing(g, i, see, fond) {
+  const cash = g.seats[i].cash;
+  let sum = cash;
+  for (const set of SETS) {
+    const list = members(g, set), mine = list.filter(at => ownerOf(g, at) === i);
+    if (!mine.length) continue;
+    let v = mine.reduce((n, at) => n + board(g)[at].price * (g.lands[at].mortgaged ? .5 : 1) + g.lands[at].houses * (board(g)[at].build ?? 0) * .9, 0);
+    if (BONUS[set]) v += BONUS[set][mine.length] * see;
+    else {
+      const others = new Set(list.map(at => ownerOf(g, at)).filter(o => o !== i));
+      const near = mine.length === list.length ? 1 : others.size > 1 ? .05 : (mine.length / list.length) ** 2 * (others.has(null) ? .5 : .3);
+      v += cityBonus(g, set, cash) * near * see;
+    }
+    sum += v * fond(set);
+  }
+  return sum;
+}
+// Cash to keep back: the worst rent within reach, eased by how unlikely it is, and a bit of change.
+function danger(g, i) {
+  const s = g.seats[i], sum = [];
+  for (let n = 2; n <= 12; n++) {
+    const at = (s.at + n) % 40, owner = ownerOf(g, at), odds = (6 - Math.abs(7 - n)) / 36;
+    if (owner !== null && owner !== i) sum.push([rentAt(g, at, n), odds]);
+  }
+  const worst = Math.max(0, ...sum.map(x => x[0]));
+  const anywhere = Math.max(0, ...Object.keys(g.lands).filter(at => g.lands[at].owner !== i).map(at => rentAt(g, at)));
+  return 60 + Math.max(worst * .7, sum.reduce((n, [r, p]) => n + r * p, 0) * 2, anywhere * .35);
+}
+const copy = g => ({ ...g, seats: g.seats.map(s => ({ ...s, passes: [...s.passes] })), lands: Object.fromEntries(Object.entries(g.lands).map(([k, l]) => [k, { ...l }])) });
+
+// Returns { move, ms }: a message like a player would send, and how long to seem to think.
+// Null when this bot has nothing to do now.
+export function think(g, i, traits, mind = newMind()) {
+  const L = strengths(traits), late = Math.max(0, g.round - 40) * .02; // when a game drags on, anyone starts to look for a way to end it
+  L.sight = Math.max(L.sight, Math.min(1, L.sight + late));
+  const sharp = L.sight >= .6, style = STYLES[mind.style], habit = style ? L.habit : 0, s = g.seats[i], b = board(g);
+  const fond = set => Math.exp(mind.taste[set] * L.taste * .5 + habit * (style?.likes[set] ?? 0));
+  const keep = danger(g, i) * Math.max(0, L.guard + habit * (style?.guard ?? 0));
+  const rivals = alive(g).length - 1, envy = (rivals === 1 ? .6 : rivals === 2 ? .35 : .2) * L.sight;
+  const short = cash => Math.max(0, keep - cash) * .8;
+  // What a changed table is worth to player x compared with now, as this bot sees it.
+  const change = (h, x) => standing(h, x, L.sight, fond) - standing(g, x, L.sight, fond);
+  const say = (move, ms) => ({ move, ms: Math.round(ms * (.8 + Math.random() * .5)) });
+
+  // Worth of an unowned land, and of keeping it from whoever wants it most.
+  const landWorth = at => {
+    const given = x => { const h = copy(g); h.lands[at] = { owner: x, houses: 0, mortgaged: false }; return change(h, x); };
+    return given(i) + envy * Math.max(0, ...alive(g).filter(x => x !== i).map(x => given(x) - b[at].price));
+  };
+  const least = list => list.sort((x, y) => x[1] - y[1])[0]?.[0];
+  // The cheapest way to raise cash: spare lands first, then houses, then lands of full cities.
+  const raise = () => {
+    const mine = landsOf(g, i), full = at => b[at].t === 'street' && members(g, b[at].set).every(x => ownerOf(g, x) === i);
+    const spare = least(mine.filter(at => canMortgage(g, i, at) && !full(at)).map(at => [at, rentAt(g, at) * 10 - loanOf(b[at]) * .2 + members(g, b[at].set).filter(x => ownerOf(g, x) === i).length * 40]));
+    if (spare != null) return { t: 'mortgage', at: spare };
+    const house = least(mine.filter(at => canSell(g, i, at)).map(at => [at, (b[at].rent[g.lands[at].houses] - b[at].rent[g.lands[at].houses - 1]) / b[at].build]));
+    const land = least(mine.filter(at => canMortgage(g, i, at)).map(at => [at, b[at].price]));
+    return land != null ? { t: 'mortgage', at: land } : house != null ? { t: 'sell', at: house } : null;
+  };
+
+  if (g.phase === 'auction') {
+    if (!canBid(g, i)) return null;
+    const { at, bid, by } = g.auction;
+    let limit = landWorth(at) * L.haggle * (1 + habit * (style?.bid ?? 0));
+    limit = Math.min(s.cash, limit - short(s.cash - limit) * .6);
+    const gap = limit - bid;
+    if (gap < MIN_RAISE) return say({ t: 'fold' }, 900 + Math.random() * 900);
+    const step = by === null ? Math.max(MIN_RAISE, Math.round(b[at].price * .04) * 10) : gap > 150 ? 50 : gap > 50 ? 20 : MIN_RAISE;
+    return say({ t: 'bid', n: bid + Math.min(step, Math.floor(gap / 10) * 10) }, 900 + Math.random() * 1300);
+  }
+  if (actor(g) !== i) return null;
+
+  const deal = (from, to, give, get) => {
+    const h = copy(g);
+    for (const [x, y, z] of [[from, to, give], [to, from, get]]) {
+      h.seats[x].cash -= z.cash; h.seats[y].cash += z.cash;
+      for (const at of z.lands) h.lands[at].owner = y;
+    }
+    return h;
+  };
+  const gain = (h, x) => change(h, i) - envy * Math.max(0, change(h, x)) - short(h.seats[i].cash) + short(s.cash);
+  if (g.phase === 'trade') {
+    const { from, give, get, replies } = g.trade, h = deal(from, i, give, get);
+    const mine = gain(h, from) + (give.passes - get.passes) * 40;
+    if (mine >= FAIR * L.sight) return say({ t: 'accept' }, 2200);
+    // A better player names the price that would do.
+    const ask = Math.ceil((FAIR - mine) / 10) * 10;
+    if (sharp && !replies && mine > -350 && get.lands.length && give.cash + ask <= g.seats[from].cash) return say({ t: 'trade', to: from, give: { ...get, cash: Math.max(0, get.cash - give.cash - ask) }, get: { ...give, cash: Math.max(0, give.cash + ask - get.cash) } }, 3000);
+    return say({ t: 'decline' }, 2000);
+  }
+  if (g.phase === 'debt') {
+    const move = raisable(g, i) >= g.debts[0].n ? raise() : null;
+    return say(move ?? { t: 'quit' }, move ? 700 : 1500);
+  }
+  if (g.phase === 'offer') {
+    const v = landWorth(s.at), { price } = b[s.at], yes = v - short(s.cash - price) >= price * (g.sale === 'none' ? .85 : 1 - .15 * L.haggle);
+    if (yes && s.cash >= price) return say({ t: 'buy' }, 900);
+    if (yes && v > price * 1.5 && sharp) { const move = raise(); if (move?.t === 'mortgage') return say(move, 800); }
+    return say({ t: 'leave' }, 1200);
+  }
+
+  // Own turn, before rolling or before ending it: build, clear loans, trade, then go on.
+  const spots = landsOf(g, i).filter(at => canBuild(g, i, at)).map(at => {
+    const { rent, build } = b[at], h = g.lands[at].houses, next = Math.max(rent[h + 1] - rent[h], h < 3 ? (rent[3] - rent[h]) / (3 - h) * L.sight : 0);
+    return [at, -next / build * fond(b[at].set)];
+  });
+  const best = least(spots);
+  if (best != null && s.cash - b[best].build >= keep) return say({ t: 'build', at: best }, 550);
+  const loan = landsOf(g, i).filter(at => canClear(g, i, at) && s.cash - clearCost(b[at]) >= keep + 150);
+  if (loan.length) return say({ t: 'clear', at: least(loan.map(at => [at, -rentAt({ ...g, lands: { ...g.lands, [at]: { ...g.lands[at], mortgaged: false } } }, at)])) }, 700);
+  if (g.phase === 'end') return say({ t: 'end' }, 700);
+
+  const eager = L.deals + late + habit * (style?.deals ?? 0);
+  if (g.offers < 1 && !s.jail && g.round - mind.asked > 2 && Object.keys(g.lands).length > 8) {
+    mind.asked = g.round;
+    const offer = Math.random() < eager && bestTrade();
+    if (offer) { mind.refused[offer.sig] = g.round; return say(offer.move, 1800); }
+  }
+  if (s.jail) {
+    const free = b.filter((sq, at) => sq.set && ownerOf(g, at) === null).length, risky = danger(g, i) > 260;
+    const out = L.sight < .25 ? Math.random() < .5 : free > 5 || !risky;
+    if (out && s.passes.length) return say({ t: 'pass' }, 900);
+    if (out && s.cash - BAIL >= Math.min(keep, 150)) return say({ t: 'bail' }, 900);
+  }
+  return say({ t: 'roll' }, 650);
+
+  // Looks for a swap that finishes or advances one of its own cities and still pleases the other side.
+  function bestTrade() {
+    let top = null;
+    for (const o of alive(g)) if (o !== i) {
+      const bundles = (a, z) => {
+        const free = landsOf(g, a).filter(at => canTrade(g, a, at)), sets = [...new Set(free.map(at => b[at].set))];
+        const closes = sets.map(set => members(g, set)).filter(m => m.some(at => ownerOf(g, at) === z) && m.every(at => [a, z].includes(ownerOf(g, at)))).map(m => m.filter(at => ownerOf(g, at) === a));
+        return [...free.map(at => [at]), ...closes.filter(x => x.length > 1)];
+      };
+      const gives = [[], ...bundles(i, o)];
+      for (const get of bundles(o, i)) if (landsOf(g, i).some(at => b[at].set === b[get[0]].set)) for (const give of gives) {
+        const sig = `${o}:${get}:${give}`;
+        if (g.round - (mind.refused[sig] ?? -99) < 8) continue;
+        const bare = deal(i, o, { cash: 0, lands: give }, { cash: 0, lands: get });
+        const theirs = change(bare, o) - envy * Math.max(0, change(bare, i)), pay = Math.ceil((FAIR * 2 - theirs) / 10) * 10; // what makes them happy
+        if (pay > s.cash || -pay > g.seats[o].cash * .8) continue;
+        const cash = pay >= 0 ? pay : Math.ceil(pay * .6 / 10) * 10; // leaves them some of the surplus
+        const sides = [{ cash: Math.max(0, cash), lands: give }, { cash: Math.max(0, -cash), lands: get }];
+        if (!sides[0].cash && !give.length) sides[0].cash = 10;
+        const score = gain(deal(i, o, ...sides), o);
+        if (score > FAIR && score > (top?.score ?? 0)) top = { score, sig, move: { t: 'trade', to: o, give: { ...sides[0], passes: 0 }, get: { ...sides[1], passes: 0 } } };
+      }
+    }
+    return top;
+  }
+}

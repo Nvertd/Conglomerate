@@ -1,0 +1,1014 @@
+import { BOARDS, CARDS, SETS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLAYERS, MAX_PLAYERS, MAX_OFFERS, actor, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, isLand, landsOf, loanOf, members, ownerOf, ownsSet, sellGain, sellsAll, total, worth } from './game.js';
+import { connect, playersHere, trace, VERSION } from './net.js';
+import { t, money, LANGUAGES, language, setLanguage } from './strings.js';
+import { randomName } from './names.js';
+import { TRAITS, TOP, levelOf } from './traits.js';
+import { ICONS } from './icons.js';
+import { GAMES_URL, REPORT_REPO, LOG_BRANCH } from './config.js';
+import { cleanName, NAME_MAX, ROLL_MS, FLY_MS, CARD_MS, walkMs } from './room.js';
+import qrcode from './vendor/qrcode.js';
+
+const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
+const $app = document.getElementById('app');
+const store = {
+  get(k) { try { return localStorage.getItem('conglomerate:' + k) ?? ''; } catch { return ''; } },
+  set(k, v) { try { localStorage.setItem('conglomerate:' + k, v); } catch {} },
+};
+
+// el('button.btn', { onclick }, child, ...) builds DOM. Text is never parsed as HTML.
+function el(spec, props = {}, ...kids) {
+  const [tag, ...cls] = spec.split('.');
+  const e = document.createElement(tag || 'div');
+  if (cls.length) e.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null) continue;
+    if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(k => k != null && k !== false));
+  return e;
+}
+
+const TOAST_MS = 2400;
+const toasts = []; // shown one after another, so none is lost
+function toast(text) {
+  if (toasts.includes(text) || toasts.length > 5) return;
+  toasts.push(text);
+  if (toasts.length === 1) nextToast();
+}
+function nextToast() {
+  const e = document.getElementById('toast');
+  if (!toasts.length) return;
+  e.textContent = toasts[0];
+  e.classList.add('show');
+  setTimeout(() => {
+    e.classList.remove('show');
+    setTimeout(() => { toasts.shift(); nextToast(); }, 500);
+  }, TOAST_MS);
+}
+
+// ---- Icons and marks -------------------------------------------------------
+const icon = path => {
+  const s = el('span.icon', { ariaHidden: 'true' });
+  s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+  return s;
+};
+const BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>';
+const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>';
+const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
+const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
+const PEOPLE = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/>';
+const HOUSE = '<path d="M3.5 11.5 12 4l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>';
+const DICE = '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9v.01M15 9v.01M12 12v.01M9 15v.01M15 15v.01"/>';
+const GEAR = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>';
+const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
+const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
+const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
+// Words on wide screens, icons on phones.
+const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.500z"/>';
+
+
+const mark = key => { const e = el('span.mark', { ariaHidden: 'true' }); e.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[key]}</svg>`; return e; };
+const placeName = key => t('places')[key], cityName = set => t('cities')[set];
+// One land as a small card. The home page uses it too.
+const landCard = (sq, tag = 'button') => el(`${tag}.card.c-${sq.set}`, {}, el('span.band', {}, cityName(sq.set)), el('span.title', {}, placeName(sq.k)), CITIES[sq.set] ? '' : mark(sq.t === 'airport' ? 'airport' : sq.k), el('span.cost', {}, money(sq.price)));
+const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+function setDie(d, n) {
+  if (d.n === n) return d;
+  d.n = n;
+  d.replaceChildren(...PIPS[n].map(at => { const p = el('i'); p.style.gridArea = `${Math.ceil(at / 3)} / ${(at - 1) % 3 + 1}`; return p; }));
+  return d;
+}
+const newDie = n => setDie(el('span.die', { ariaHidden: 'true' }), n);
+
+const GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5.5 5.5 5.5 12.5 0 18M12 3c-5.5 5.5-5.5 12.5 0 18"/>';
+// Opens a short list of languages. Choosing one redraws the page in place.
+function languageButton() {
+  if (Object.keys(LANGUAGES).length < 2) return '';
+  const box = el('.language');
+  const close = () => { box.querySelector('.menu')?.remove(); b.ariaExpanded = 'false'; removeEventListener('pointerdown', outside, true); removeEventListener('keydown', escape); };
+  const outside = e => { if (!box.contains(e.target)) close(); };
+  const escape = e => { if (e.key === 'Escape') { close(); b.focus(); } };
+  const b = el('button.link.iconbtn', { type: 'button', title: t('language'), ariaLabel: t('language'), ariaHasPopup: 'true', ariaExpanded: 'false', onclick: () => {
+    if (box.querySelector('.menu')) return close();
+    box.append(el('.menu', {}, Object.entries(LANGUAGES).map(([tag, name]) => el('button', { type: 'button', lang: tag, ariaPressed: String(tag === language()), onclick: () => {
+      close();
+      setLanguage(tag);
+      if (state) {
+        table?.stop();
+        table = null;
+        render();
+      } else home();
+    } }, name))));
+    b.ariaExpanded = 'true';
+    addEventListener('pointerdown', outside, true);
+    addEventListener('keydown', escape);
+  } }, icon(GLOBE));
+  box.append(b);
+  return box;
+}
+function themeButton() {
+  const root = document.documentElement;
+  const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
+    if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
+    store.set('theme', root.dataset.theme ?? 'dark');
+    paint();
+  } });
+  const paint = () => {
+    const light = root.dataset.theme === 'light';
+    b.replaceChildren(icon(light ? MOON : SUN));
+    b.title = b.ariaLabel = t(light ? 'toDark' : 'toLight');
+    document.querySelector('meta[name=theme-color]').content = light ? '#e9edf3' : '#36393f';
+  };
+  paint();
+  return b;
+}
+
+// ---- Profile ---------------------------------------------------------------
+const me = { name: cleanName(store.get('name')), avatar: store.get('avatar') };
+// One color per player, on their picture, their panel and the lands they own.
+const HUES = ['#6a9bff', '#ff7b66', '#35cba4', '#f5a94a', '#c3ccd9', '#a3dc58'];
+
+const BOT = 'bot'; // bots show a robot where people show a picture or a letter
+function paintAvatar(node, name, src, seed = 0) {
+  const sig = name + '|' + src;
+  node.classList.toggle('isbot', src === BOT);
+  if (node.sig === sig) return node;
+  node.sig = sig;
+  node.style.backgroundImage = src && src !== BOT ? `url("${src}")` : '';
+  node.style.backgroundColor = HUES[seed % HUES.length];
+  if (src === BOT) node.innerHTML = `<svg viewBox="0 0 24 24">${ICONS.bot}</svg>`;
+  else node.textContent = src ? '' : [...(name || '?')][0].toUpperCase();
+  return node;
+}
+
+async function shrinkPicture(file) { // center crop to 128 px so it is quick to share
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const s = Math.min(img.naturalWidth, img.naturalHeight), size = 128;
+    const c = el('canvas', { width: size, height: size }), x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, size, size);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function profileFields(draft) {
+  const av = el('.avatar');
+  const clear = el('button.link.muted', { type: 'button', onclick: () => { draft.avatar = ''; paint(); } }, t('removePicture'));
+  const paint = () => { paintAvatar(av, draft.name, draft.avatar); clear.hidden = !draft.avatar; };
+  const file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    if (!file.files[0]) return;
+    try { draft.avatar = await shrinkPicture(file.files[0]); paint(); draft.changed?.(); } catch { toast(t('err_picture')); }
+    file.value = '';
+  } });
+  const name = el('input.field', { value: draft.name, placeholder: t('namePlaceholder'), autocomplete: 'nickname', oninput: e => !e.isComposing && tidy(), oncompositionend: () => tidy() });
+  name.setAttribute('aria-describedby', 'name-rule');
+  const tidy = () => {
+    const ok = cleanName(name.value);
+    rule.classList.toggle('hit', ok !== name.value);
+    if (ok !== name.value) name.value = ok;
+    draft.name = ok;
+    paint();
+    draft.changed?.();
+  };
+  const rule = el('small', { id: 'name-rule' }, t('nameRule', { n: NAME_MAX }));
+  paint();
+  return el('div', {}, el('.me', {},
+    el('button.pic', { type: 'button', ariaLabel: t('changePicture'), title: t('changePicture'), onclick: () => file.click() }, av),
+    el('label', {}, t('yourName'), el('span.namebox', {}, name,
+      el('button.reroll', { type: 'button', title: t('randomName'), ariaLabel: t('randomName'), onclick: () => { name.value = randomName(); tidy(); } }, icon(DICE))), rule), file), clear);
+}
+const saveMe = d => { me.name = d.name.trim(); me.avatar = d.avatar; for (const s of ['', mySlot]) { store.set('name' + s, me.name); store.set('avatar' + s, me.avatar); } };
+const profile = () => ({ name: me.name, avatar: me.avatar });
+
+function dialog(...kids) {
+  const d = el('dialog', { onclose: () => d.remove(), onclick: e => { if (e.target === d) d.close(); } }, el('div', {}, kids.map(k => typeof k === 'function' ? k(() => d.close()) : k)));
+  d.tabIndex = -1;
+  document.body.append(d);
+  d.showModal();
+  d.focus({ preventScroll: true }); // otherwise the browser jumps to the first button, often at the bottom
+  d.scrollTop = 0;
+  return d;
+}
+function editProfile() {
+  const draft = { ...me };
+  dialog(el('h2', {}, t('profile')), profileFields(draft), close => el('.row', {},
+    el('button.btn.primary', { onclick: () => { saveMe(draft); net?.send({ t: 'profile', ...profile() }); close(); } }, t('save')),
+    el('button.btn', { onclick: close }, t('cancel'))));
+}
+function credit() {
+  const [before, rest] = t('madeBy', { maker: '\u0000', claude: '\u0001' }).split('\u0000'), [mid, end] = rest.split('\u0001');
+  return el('p.credit', {}, before, el('strong', {}, 'Nvertd'), mid, el('a', { href: 'https://claude.ai', target: '_blank', rel: 'noopener' }, 'Claude'), end);
+}
+function howTo() {
+  dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), credit(),
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+}
+
+// ---- Identity: survives reloads, but separate tabs are separate players -----
+let mySlot = 'x';
+async function myKey() {
+  const make = slot => {
+    let k = store.get('key' + slot);
+    if (!k) store.set('key' + slot, k = crypto.randomUUID());
+    return k;
+  };
+  const claim = slot => { mySlot = slot; return make(slot); };
+  if (!navigator.locks) return claim(0);
+  let hint = '';
+  try { hint = sessionStorage.getItem('conglomerate:slot'); } catch {}
+  for (const slot of [...new Set([hint || 0, 0, 1, 2, 3, 4, 5, 6, 7].map(Number))]) {
+    const got = await new Promise(done => {
+      navigator.locks.request('conglomerate-slot-' + slot, { ifAvailable: true }, lock => {
+        done(!!lock);
+        if (lock) return new Promise(() => {}); // held until this tab closes
+      });
+    });
+    if (got) { try { sessionStorage.setItem('conglomerate:slot', slot); } catch {} return claim(slot); }
+  }
+  return crypto.randomUUID();
+}
+const keyReady = myKey();
+
+// ---- Session ---------------------------------------------------------------
+let net, state, avatars = {}, code = '', table;
+const codeFromLink = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z0-9]{5}$/) ?? [''])[0];
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+
+async function enter(room, create, debug) {
+  if (!me.name) saveMe({ ...me, name: randomName() });
+  code = room;
+  Object.assign(trace, { lines: [], stage: 0, tries: 0, began: Date.now(), onChange: null });
+  connecting();
+  const key = await keyReady;
+  if (code !== room) return;
+  net?.close();
+  net = connect({ code, key, create, debug, profile, onMessage, onStatus: s => { if (s === 'lost' && state) toast(t('reconnecting')); } });
+}
+// ---- Connection status and report ------------------------------------------
+const inApp = () => (navigator.userAgent.match(/\b(Line|FBAN|FBAV|Instagram|MicroMessenger|Discord|Telegram)\b/i) ?? [])[1] ?? (/; wv\)/.test(navigator.userAgent) ? 'app webview' : 'none');
+const reportText = () => [
+  `Conglomerate connection report`,
+  `version ${VERSION}, build ${BUILD}, ${new Date().toISOString()}`,
+  `room ${code}, ${state ? 'joined' : 'not joined, reached step ' + trace.stage + ' of 2'}, attempts ${trace.tries}`,
+  `online ${navigator.onLine}, network ${navigator.connection?.type ?? navigator.connection?.effectiveType ?? 'unknown'}, in-app browser ${inApp()}`,
+  navigator.userAgent, '', ...trace.lines].join('\n');
+async function copyReport() {
+  try { await navigator.clipboard.writeText(reportText()); toast(t('reportCopied')); } catch { prompt(t('copyReport'), reportText()); }
+}
+// Opens a new GitHub issue with the report filled in. The link is built when it is
+// pressed, so it always holds the latest lines.
+function issueUrl() {
+  const role = !state ? 'joining' : state.you === state.host ? 'host' : 'player';
+  const title = `Connection report: ${role}, room ${code}${state ? '' : `, stuck after step ${trace.stage} of 2`}`;
+  const all = reportText().split('\n'), head = all.slice(0, 6);
+  let log = all.slice(6);
+  const build = () => `https://github.com/${REPORT_REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('```\n' + [...head, ...log].join('\n') + '\n```\n')}`;
+  while (build().length > 7500 && log.length > 1) log = ['(older lines left out)', ...log.slice(log[0].startsWith('(older') ? 2 : 1)]; // GitHub refuses longer addresses
+  return build();
+}
+const sendButton = cls => {
+  const a = el('a.btn' + cls, { href: '#', target: '_blank', rel: 'noopener' }, t('sendReport'));
+  const fresh = () => { a.href = issueUrl(); };
+  a.addEventListener('click', fresh);
+  a.addEventListener('auxclick', fresh);
+  return a;
+};
+function connInfo() {
+  dialog(el('h2', {}, t('connInfo')), el('p', {}, t('connIntro')), el('pre.log', { tabIndex: 0 }, reportText()), el('p.muted', {}, t('reportNote')),
+    close => el('.row', {}, sendButton('.primary'), el('button.btn', { onclick: copyReport }, t('copyReport')), el('button.btn', { onclick: close }, t('close'))));
+}
+function connecting() {
+  const began = Date.now(), steps = ['stepServer', 'stepJoin'].map(k => el('li', {}, t(k)));
+  const why = el('p.why', { role: 'status' }), tries = el('p.muted'), log = el('pre.log', { tabIndex: 0 });
+  const more = el('details', {}, el('summary', {}, t('details')), log);
+  const copy = el('button.btn', { onclick: copyReport }, t('copyReport')), send = sendButton('.primary'), privacy = el('small.muted', {}, t('reportNote'));
+  screen(el('.home', {}, el('div.homebox', {}, el('h2', {}, t('connecting')), el('ol.steps', {}, steps), why, tries, more,
+    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), privacy, el('small.muted', {}, `v${VERSION} \u00b7 ${BUILD}`))));
+  let best = 0; // the furthest any attempt got says most about the cause
+  const paint = () => {
+    if (!log.isConnected) { clearInterval(tick); trace.onChange = null; return; }
+    best = Math.max(best, trace.stage);
+    steps.forEach((s, i) => { s.className = i < trace.stage ? 'done' : i === trace.stage ? 'now' : ''; });
+    const slow = Date.now() - began > 8000 || trace.tries > 1;
+    for (const e of [why, tries, more, copy, send, privacy]) e.hidden = !slow;
+    if (!slow) return;
+    why.textContent = t('slow') + ' ' + t(best ? 'whyRoom' : 'whyServer');
+    tries.textContent = t('attempt', { n: Math.max(1, trace.tries) });
+    if (log.textContent !== trace.lines.join('\n')) log.textContent = trace.lines.join('\n');
+  };
+  const tick = setInterval(paint, 1000);
+  trace.onChange = () => queueMicrotask(paint);
+  paint();
+}
+function onMessage(msg) {
+  if (msg.t === 'error') {
+    if (msg.code === 'taken') return enter(newCode(), true, wantDebug);
+    if (['missing', 'removed'].includes(msg.code) && store.get('last' + mySlot) === code) store.set('last' + mySlot, '');
+    return quit(t('err_' + msg.code));
+  }
+  if (msg.t === 'notice') return toast(t('notice_' + msg.code, { name: msg.name }));
+  if (msg.t === 'log') return showLog(msg.lines);
+  if (msg.t === 'avatars') avatars = msg.avatars;
+  if (msg.t === 'state') {
+    if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
+    state = msg;
+    store.set('lastAt' + mySlot, Date.now());
+  }
+  if (state) render();
+}
+// The way back to a room lasts this long after leaving it.
+const BACK_MS = 10 * 60 * 1000;
+addEventListener('pagehide', () => { if (state) store.set('lastAt' + mySlot, Date.now()); });
+const alone = () => !state.players.some(p => p.online && !p.bot && p.id !== state.you);
+function quit(error) {
+  if (state) {
+    store.set('lastAt' + mySlot, Date.now());
+    if (alone()) store.set('last' + mySlot, ''); // nobody is left to go back to
+  }
+  net?.close();
+  table?.stop();
+  net = state = table = null;
+  avatars = {};
+  code = '';
+  store.set('room' + mySlot, '');
+  history.replaceState(null, '', location.pathname + location.search);
+  home(error);
+}
+// Everything about this game in one place. Ending and leaving still ask first.
+// It closes by itself when the border has drained.
+const SETTINGS_MS = 2500;
+function settings() {
+  const option = (path, label, run) => close => el('button.btn.option', { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
+  const d = dialog(el('h2', {}, t('settings')), close => el('.options', {},
+    option(SIGNAL, t('connInfo'), connInfo)(close),
+    state.you === state.host && state.game && state.game.phase !== 'over' && option(STOP, t('endGame'), endGame)(close),
+    option(EXIT, t('leave'), leave)(close)),
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+  d.classList.add('settings');
+  const ring = el('span.countdown', { ariaHidden: 'true' });
+  ring.innerHTML = '<svg><rect pathLength="1"/></svg>';
+  ring.style.setProperty('--ms', SETTINGS_MS + 'ms');
+  d.append(ring);
+  const timer = setTimeout(() => d.close(), SETTINGS_MS);
+  d.addEventListener('close', () => clearTimeout(timer));
+}
+function endGame() {
+  dialog(el('h2', {}, t('endSure')), el('p', {}, t('endText')), close => el('.row', {},
+    el('button.btn.primary.first', { onclick: close }, t('keepPlaying')), el('button.btn.danger', { onclick: () => { close(); net?.send({ t: 'lobby' }); } }, t('endGame'))))
+    .querySelector('.first').focus({ preventScroll: true }); // Enter keeps playing
+}
+function leave() {
+  dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(alone() ? 'leaveLast' : 'leaveText')), close => el('.row', {},
+    el('button.btn.primary.first', { onclick: close }, t('stay')), el('button.btn.danger', { onclick: () => { close(); quit(); } }, t('leave'))))
+    .querySelector('.first').focus({ preventScroll: true }); // Enter stays
+}
+async function copyCode() {
+  try { await navigator.clipboard.writeText(code); toast(t('codeCopied')); } catch { prompt(t('copyCode'), code); }
+}
+async function copyLink() {
+  try { await navigator.clipboard.writeText(location.href); toast(t('copied')); } catch { prompt(t('copyLink'), location.href); }
+}
+
+// ---- Debug mode ------------------------------------------------------------
+let wantDebug = false;
+const device = () => `device ${innerWidth}x${innerHeight} ${navigator.userAgent}`;
+const report = text => { if (state?.debug) net?.send({ t: 'note', text: 'error ' + text }); };
+addEventListener('error', e => report(`${e.message} ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+addEventListener('unhandledrejection', e => report(String(e.reason)));
+
+function debugSetting() {
+  const info = el('p.info', { id: 'debug-info', hidden: true }, t('debugInfo'));
+  const more = el('button.infobtn', { type: 'button', title: t('debugWhat'), ariaLabel: t('debugWhat'), ariaExpanded: 'false', onclick: () => {
+    info.hidden = !info.hidden;
+    more.ariaExpanded = String(!info.hidden);
+  } }, 'i');
+  more.setAttribute('aria-controls', 'debug-info');
+  const box = el('input', { type: 'checkbox', checked: wantDebug, onchange: () => { wantDebug = box.checked; } });
+  box.setAttribute('role', 'switch');
+  return el('.setting', {}, el('.settingrow', {}, el('label', {}, box, el('span', {}, t('debug'))), more), info);
+}
+function showLog(lines) {
+  const file = `${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}-${code}.txt`;
+  const text = [`Conglomerate debug log`, `room ${code}, saved ${new Date().toISOString()}`, '', ...lines, '', 'connections', ...trace.lines, ''].join('\n');
+  const base = `https://github.com/${REPORT_REPO}`;
+  const direct = `${base}/new/${LOG_BRANCH}?filename=${encodeURIComponent('logs/' + file)}&value=${encodeURIComponent(text)}`;
+  const fits = direct.length < 7500; // GitHub refuses longer addresses
+  const link = (cls, href, label, more) => { const a = el('a.btn' + cls, { href, target: '_blank', rel: 'noopener', ...more }, label); return a; };
+  dialog(el('h2', {}, t('getLog')), el('p', {}, t('logIntro')), el('pre.log', { tabIndex: 0 }, text), !fits && el('p', {}, t('logLong')),
+    close => el('.row', {},
+      link('.primary', fits ? direct : `${base}/upload/${LOG_BRANCH}/logs`, t(fits ? 'logSave' : 'logUpload')),
+      link('', URL.createObjectURL(new Blob([text], { type: 'text/plain' })), t('logDownload'), { download: file, target: '' }),
+      el('button.btn', { onclick: close }, t('close'))));
+}
+const debugTools = () => !state.debug ? null : state.you === state.host
+  ? tool(BUG, t('getLog'), () => net.send({ t: 'log' }), '.debugtag')
+  : el('span.debugtag', { title: t('debugInfo') }, t('debugOn'));
+
+// White on the dark theme, black on the light one, with a quiet border around it.
+function qr() {
+  const q = qrcode(0, 'M');
+  q.addData(location.href);
+  q.make();
+  const n = q.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  const box = el('.qr', { role: 'img', ariaLabel: t('qrLabel', { code }) });
+  box.innerHTML = `<svg viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+  return box;
+}
+
+const screen = node => { table?.stop(); table = null; document.querySelector('dialog.settings')?.close(); $app.replaceChildren(node); };
+
+// ---- Home ------------------------------------------------------------------
+// Takes the button away once its time is up or everyone has left the room.
+function watchBack(button, room, until, gone) {
+  let empty = 0;
+  const check = async () => {
+    if (!button.isConnected) return;
+    const here = Date.now() < until && !document.hidden ? await playersHere(room) : null; // null: could not tell
+    if (!button.isConnected) return;
+    empty = here === 0 ? empty + 1 : 0;
+    // Asked twice, because players who only lost their connection are back within seconds.
+    if (Date.now() >= until || empty > 1) {
+      if (store.get('last' + mySlot) === room) store.set('last' + mySlot, '');
+      button.remove();
+      return gone();
+    }
+    setTimeout(check, Math.min(empty ? 3000 : 5000, Math.max(0, until - Date.now())));
+  };
+  check();
+}
+function home(error) {
+  const invited = codeFromLink(), until = Number(store.get('lastAt' + mySlot)) + BACK_MS;
+  if (Date.now() >= until) store.set('last' + mySlot, '');
+  const last = store.get('last' + mySlot);
+  const back = last && !invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last }));
+  const create = el('button.btn' + (back ? '' : '.primary'), { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom'));
+  const err = el('p.error', { role: 'alert', hidden: !error }, error || '');
+  const draft = { ...me, changed: () => saveMe(draft) };
+  const field = el('input.field', { maxLength: 5, placeholder: t('roomCode'), ariaLabel: t('roomCode'), autocomplete: 'off', spellcheck: false });
+  const join = e => {
+    e.preventDefault();
+    const c = field.value.trim().toUpperCase();
+    if (/^[A-Z0-9]{5}$/.test(c)) return enter(c, false);
+    err.textContent = t('err_code');
+    err.hidden = false;
+  };
+  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, languageButton(), themeButton()), el('div.homebox.split', {},
+    el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [1, 32, 39].map(at => landCard(BOARDS.classic[at], 'div'))), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
+    el('.setup', {}, profileFields(draft), err,
+    el('.actions', {},
+      back,
+      invited
+        ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
+        : [create, debugSetting(),
+           el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
+      el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`)))));
+  if (back) watchBack(back, last, until, () => create.classList.add('primary'));
+}
+
+// ---- Lobby -----------------------------------------------------------------
+const nameOf = id => state.players.find(p => p.id === id)?.name ?? '';
+const seedOf = id => state.players.find(p => p.id === id)?.color ?? 0;
+const pictureOf = id => (state.players.find(p => p.id === id)?.bot ? BOT : avatars[id]);
+const face = id => paintAvatar(el('.avatar'), nameOf(id), pictureOf(id), seedOf(id));
+
+// The host chooses who starts; everyone else only sees the current choice.
+function firstPicker(host) {
+  const label = id => id === null ? [icon(DICE), t('random')] : [face(id), el('span.who', {}, nameOf(id))];
+  const pick = state.pick ?? null;
+  if (!host) return el('.first-shown', {}, el('span.muted', {}, t('goesFirst')), el('span.choice', {}, label(pick)));
+  const option = id => el('button', { type: 'button', ariaPressed: String(pick === id), onclick: () => net.send({ t: 'first', id }) }, label(id));
+  return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')), el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, option(null), state.players.filter(p => p.online).map(p => option(p.id))));
+}
+
+// The rules of the room. The host sets them; the others see the current choice.
+function rulesPicker(host) {
+  const { rules } = state, send = part => net.send({ t: 'rules', ...part });
+  const shown = (label, value) => el('.first-shown', {}, el('span.muted', {}, label), el('span.choice', {}, value));
+  const choice = (key, label, list, names, hints) => !host ? shown(label, names[rules[key]])
+    : el('.first-pick', {}, el('p.muted', {}, label), el('.segment.even', { role: 'group', ariaLabel: label }, list.map(v => el('button', { type: 'button', ariaPressed: String(rules[key] === v), onclick: () => send({ [key]: v }) }, names[v]))), el('small.muted', {}, hints[rules[key]]));
+  const amount = (key, label, range, by) => {
+    if (!host) return shown(label, money(rules[key]));
+    const field = el('input.field', { type: 'number', inputMode: 'numeric', min: range.min, max: range.max, step: range.step, value: rules[key], ariaLabel: label, onchange: () => {
+      const n = Number(field.value);
+      if (field.value.trim() && Number.isFinite(n)) send({ [key]: n });
+      field.value = rules[key]; // the answer brings the new one
+    } });
+    const step = (n, sign, name) => el('button.btn', { type: 'button', ariaLabel: `${label}: ${name}`, disabled: n < 0 ? rules[key] <= range.min : rules[key] >= range.max, onclick: () => send({ [key]: rules[key] + n }) }, sign);
+    return el('.first-pick', {}, el('p.muted', {}, label), el('.amount', {}, step(-by, '\u2212', t('less')), field, step(by, '+', t('more'))));
+  };
+  return [choice('mode', t('mode'), MODES, t('modes'), t('modeHints')), choice('sale', t('sale'), SALES, t('sales'), t('saleHints')),
+    el('.two', {}, amount('start', t('startCash'), START, 100), amount('salary', t('salary'), SALARY, 50))];
+}
+
+// How well the bots play. The host drags; the others only see the level. Levels are presets of the
+// traits under Advanced, and a trait moved by hand makes the level custom.
+let advanced = false, lastLevel = 3;
+function levelPicker(host) {
+  const { traits } = state, level = levelOf(traits), name = l => (l ? t('levelOf', { n: l }) : t('custom'));
+  if (level) lastLevel = level;
+  if (!host) return el('.first-shown', {}, el('span.muted', {}, t('botLevel')), el('span.choice', {}, name(level)));
+  const shown = el('b', {}, name(level)), send = () => net.send({ t: 'level', level: Number(range.value) });
+  const ticks = el('.ticks', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i')));
+  const fill = l => { ticks.style.setProperty('--at', (l - 1) * 25 + '%'); [...ticks.children].forEach((x, i) => x.classList.toggle('on', i < l)); };
+  fill(lastLevel);
+  const range = el('input.notches', { type: 'range', min: 1, max: 5, step: 1, value: lastLevel, ariaLabel: t('botLevel'), oninput: () => { shown.textContent = name(range.value); fill(range.value); }, onchange: send, onclick: () => { if (!level) send(); } });
+  const more = el('details.advanced', { open: advanced, ontoggle: () => { advanced = more.open; } }, el('summary', {}, t('advanced')), el('.traits', {}, TRAITS.map(key => {
+    const value = el('b', {}, String(traits[key]));
+    const bar = el('input.trait', { type: 'range', min: 0, max: TOP, step: 1, value: traits[key], ariaLabel: t('traits')[key], oninput: () => { value.textContent = bar.value; fillBar(); }, onchange: () => net.send({ t: 'trait', key, n: Number(bar.value) }) });
+    const fillBar = () => bar.style.setProperty('--at', bar.value / TOP * 100 + '%');
+    fillBar();
+    return el('label', {}, el('span.levelhead', {}, t('traits')[key], value), bar, el('small.muted', {}, t('traitHints')[key]));
+  })));
+  return el('.first-pick', {}, el('p.muted.levelhead', {}, t('botLevel'), shown), el('.slider' + (level ? '' : '.custom'), {}, ticks, range), more);
+}
+
+function lobby() {
+  const host = state.you === state.host, online = state.players.filter(p => p.online).length;
+  const act = (path, label, onclick) => el('button.act', { type: 'button', title: label, ariaLabel: label, onclick }, icon(path));
+  const rows = state.players.map(p => el('li' + (p.online ? '' : '.gone'), {}, face(p.id), el('span.who', {}, p.name),
+    p.id === state.host && el('span.crown', { title: t('host'), role: 'img', ariaLabel: t('host') }, icon(CROWN)),
+    !p.online && el('small.muted', {}, t('offline')),
+    p.id === state.you ? act(PEN, t('editProfile'), editProfile)
+      : host && act(CROSS, t('removePlayer', { name: p.name }), () => net.send({ t: 'kick', id: p.id }))));
+  while (rows.length < MAX_PLAYERS) rows.push(host ? el('li.empty', {}, el('button.addbot', { type: 'button', onclick: () => net.send({ t: 'bot' }) }, el('.avatar', {}, '+'), el('span.who', {}, t('addBot')))) : el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
+  const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
+  screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
+    el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
+    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), languageButton(), themeButton()), el('div.homebox', {},
+    el('.half', {}, el('.share', {},
+      el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
+      el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY)))),
+    el('ul.roster', {}, rows),
+    state.players.some(p => p.bot) && levelPicker(host)),
+    el('.half', {}, rulesPicker(host),
+    online >= MIN_PLAYERS && firstPicker(host),
+    host && el('button.btn.primary', { disabled: online < MIN_PLAYERS, onclick: () => net.send({ t: 'start' }) }, t('start')),
+    online < MIN_PLAYERS ? el('p.muted', {}, t('needPlayers')) : !host && el('p.muted', {}, t('waitHost', { name: nameOf(state.host) }))))));
+}
+
+// ---- Table: built once per game, then updated in place so things can animate -
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const act = msg => net?.send({ no: state.game.no, step: state.step, ...msg });
+const seatName = i => (i === null ? t('bank') : nameOf(state.game.seats[i].id));
+const seatColor = i => HUES[seedOf(state.game.seats[i].id)];
+const colored = (node, i) => { if (i == null) node.style.removeProperty('--o'); else node.style.setProperty('--o', seatColor(i)); return node; };
+
+// Where a square sits: its row and column in an 11 by 11 grid, and its center in percent.
+// The corners are one and a half times as wide as the other squares.
+const spot = at => {
+  const n = at % 10, side = Math.floor(at / 10);
+  const [row, col] = [[11, 11 - n], [11 - n, 1], [1, 1 + n], [1 + n, 11]][side];
+  const mid = k => (k === 1 ? .75 : k === 11 ? 11.25 : k) / 12 * 100;
+  return { row, col, x: mid(col), y: mid(row), side: 'bltr'[side] };
+};
+
+function buildTable(g) {
+  const T = { no: g.no, step: null, people: [], squares: [], tokens: [], look: null, hover: null, timers: new Set() }, squares = board(g);
+  T.after = (ms, fn) => { const id = setTimeout(() => { T.timers.delete(id); if (table === T) fn(); }, ms); T.timers.add(id); };
+  T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearTimeout(T.asking); T.offer?.close(); };
+  const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
+  T.mine = mineAt;
+  T.squares = squares.map((sq, at) => {
+    const { row, col, side } = spot(at), land = isLand(sq), e = el(`button.sq.s-${side}.c-${sq.set ?? sq.t}` + (at % 10 ? '' : '.cnr'), { type: 'button', onclick: () => look(at, e) });
+    e.style.gridArea = `${row} / ${col}`;
+    e.houses = el('span.houses');
+    e.append(...(land ? [el('span.band', {}, e.houses)] : []), el('span.nm', {}, placeName(sq.k)),
+      ...(CITIES[sq.set] ? [] : [mark(sq.t === 'airport' ? 'airport' : sq.t === 'tax' ? 'tax' : sq.k)]), ...(sq.price || sq.n ? [el('span.pr', {}, money(sq.price ?? sq.n))] : []));
+    e.about = { at, by: () => e };
+    return e;
+  });
+  // City names run along the inside of the board, beside their lands.
+  const labels = Object.keys(CITIES).map(set => {
+    const list = members(g, set), a = spot(list[0]), z = spot(list.at(-1)), e = el(`span.city.s-${a.side}.c-${set}`, {}, cityName(set));
+    const [r1, r2, c1, c2] = [Math.min(a.row, z.row), Math.max(a.row, z.row), Math.min(a.col, z.col), Math.max(a.col, z.col)];
+    e.style.gridArea = a.side === 'b' ? `10 / ${c1} / 11 / ${c2 + 1}` : a.side === 't' ? `2 / ${c1} / 3 / ${c2 + 1}` : a.side === 'l' ? `${r1} / 2 / ${r2 + 1} / 3` : `${r1} / 10 / ${r2 + 1} / 11`;
+    return e;
+  });
+  T.tokens = g.seats.map((s, i) => colored(paintAvatar(el('.avatar.token'), nameOf(s.id), pictureOf(s.id), seedOf(s.id)), i));
+  T.dice = [newDie(1), newDie(1)];
+  T.throw = el('button.dicebtn', { type: 'button', ariaLabel: t('roll'), onclick: () => act({ t: 'roll' }) }, T.dice);
+  T.status = el('.status', { role: 'status' });
+  T.prompt = el('.prompt');
+  T.mid = el('.mid', {}, T.status, T.throw, T.prompt);
+  T.board = el('.board', {}, T.squares, labels, T.mid, T.tokens);
+  g.seats.forEach((s, i) => {
+    const P = { id: s.id, i, mine: i === mineAt, avatar: el('.avatar'), name: el('.name'), cash: el('span.cash'), shown: s.cash, tags: el('span.tags') };
+    P.lands = el('.lands', { role: 'group' });
+    P.trade = el('button.act.tradebtn', { type: 'button', onclick: () => tradeWindow(i) }, mark('swap'));
+    P.root = colored(el('.person' + (P.mine ? '.self' : '')), i);
+    P.root.append(el('.idline', {}, el('button.who2', { type: 'button', onclick: () => landsWindow(i) }, P.avatar, P.name), P.tags, !P.mine && P.trade, P.cash), P.lands);
+    P.order = (i - mineAt + n) % n;
+    T.people.push(P);
+  });
+  T.info = el('.details.window', { ariaLive: 'polite' });
+  T.view = el('.game', {},
+    el('header.top', {}, T.debug = el('span'), el('button.link.tool', { type: 'button', title: t('lands'), ariaLabel: t('lands'), onclick: () => landsWindow() }, mark('lands'), el('span.word', {}, t('lands'))),
+      tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), languageButton(), themeButton()),
+    el('.table', {}, T.board, el('.side.of' + n, {}, [...T.people].sort((a, b) => a.order - b.order).map(P => P.root))), T.info);
+  screen(T.view);
+  return T;
+}
+
+// ---- Land cards --------------------------------------------------------------
+// What a square is, with its rents. The rent that applies now is marked.
+function deed(at) {
+  const g = state.game, sq = board(g)[at], l = g.lands[at], line = (label, value, on) => el('tr' + (on ? '.now' : ''), {}, el('th', { scope: 'row' }, label), el('td', {}, value));
+  if (!isLand(sq)) return [el('.deedhead', {}, mark(sq.t === 'tax' ? 'tax' : sq.k), el('b', {}, placeName(sq.k))), el('p', {}, t('about')[sq.t === 'card' ? sq.k : sq.t].replace('{n}', money(sq.t === 'go' ? g.salary : sq.n ?? 0)))];
+  const live = l && !l.mortgaged, whole = l && ownsSet(g, l.owner, sq.set), count = l ? members(g, sq.set).filter(x => ownerOf(g, x) === l.owner).length : 0;
+  const rents = sq.t === 'street' ? [line(t('rent'), money(sq.rent[0]), live && !whole), line(t('fullCity'), money(sq.rent[0] * 2), live && whole && !l.houses), ...[1, 2, 3, 4, 5].map(n => line(t('houses')[n], money(sq.rent[n]), live && l.houses === n))]
+    : sq.t === 'airport' ? [1, 2, 3, 4].map(n => line(t('nAirports')[n], money(25 * 2 ** (n - 1)), live && count === n))
+    : [1, 2].map(n => line(t('nUtilities')[n], t('timesDice', { n: n === 1 ? 4 : 10 }), live && count === n));
+  return [el(`.deedhead.c-${sq.set}`, {}, CITIES[sq.set] ? '' : mark(sq.t === 'airport' ? 'airport' : sq.k), el('div', {}, el('small', {}, cityName(sq.set)), el('b', {}, placeName(sq.k)))),
+    el('table', {}, rents),
+    el('dl', {}, [[t('price'), money(sq.price)], [t('mortgage'), money(loanOf(sq))], sq.build && [t('houseCost'), money(sq.build)],
+      [t('owner'), l ? el('span.ownedby', {}, face(g.seats[l.owner].id), nameOf(g.seats[l.owner].id)) : t('nobody')]].filter(Boolean).map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
+    l?.mortgaged && el('p.warn', {}, t('mortgaged'))].filter(Boolean);
+}
+// What the player can do with a land of their own right now.
+function options(at) {
+  const g = state.game, i = table.mine, sq = board(g)[at], owing = g.phase === 'debt';
+  if (!isLand(sq) || actor(g) !== i || table.missing.length || !['roll', 'offer', 'end', 'debt'].includes(g.phase)) return [];
+  return [!owing && canBuild(g, i, at) && ['build', 'house', t('build'), -sq.build], canSell(g, i, at) && ['sell', 'house', t(sellsAll(g, at) ? 'sellAll' : 'sell'), sellGain(g, at)],
+    canMortgage(g, i, at) && ['mortgage', 'key', t('mortgage'), loanOf(sq)], !owing && canClear(g, i, at) && ['clear', 'key', t('clear'), -clearCost(sq)]].filter(Boolean);
+}
+// Details show on hover with a mouse, and after a tap everywhere. A tap keeps them open.
+// by is the node that they must not cover.
+function look(at, by) {
+  table.look = table.look?.at === at && table.look.by() === by ? null : { at, by: () => by };
+  table.hover = null;
+  drawInfo();
+}
+const aboutAt = e => { for (let n = e.target; n && n !== document; n = n.parentNode) if (n.about) return n.about; return null; };
+function hover(at) {
+  if (at?.tapOnly) at = null; // cards in the middle appear under the mouse by themselves
+  if (!table || table.hover === at) return;
+  table.hover = at;
+  drawInfo();
+}
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !table?.info.contains(e.target)) hover(aboutAt(e)); });
+document.documentElement.addEventListener('pointerleave', () => hover(null));
+document.addEventListener('focusin', e => { if (e.target.matches?.(':focus-visible') && !table?.info.contains(e.target)) hover(aboutAt(e)); });
+document.addEventListener('focusout', () => hover(null));
+// A tap anywhere else, or Escape, closes it.
+const unlook = () => { if (table?.look) { table.look = null; drawInfo(); } };
+document.addEventListener('click', e => { if (e.target.isConnected && !aboutAt(e) && !table?.info.contains(e.target)) unlook(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') unlook(); });
+addEventListener('resize', () => { if (table) drawInfo(); });
+function drawInfo() {
+  const T = table, about = T.look ?? T.hover;
+  T.info.hidden = !about;
+  if (!about) return;
+  if (!about.by().isConnected) { T.look = T.hover = null; T.info.hidden = true; return; }
+  const list = T.look ? options(about.at) : [];
+  T.info.classList.toggle('pinned', !!T.look);
+  T.info.replaceChildren(...deed(about.at), list.length ? el('.deals', {}, list.map(([kind, pic, label, n]) => el('button.btn' + (kind === 'build' ? '.primary' : ''), { type: 'button', onclick: () => act({ t: kind, at: about.at }) }, mark(pic), label, el('small', {}, (n < 0 ? '\u2212' : '+') + money(Math.abs(n)))))) : '');
+  // Beside the square, on whichever side has room.
+  const a = about.by().getBoundingClientRect(), w = T.info.offsetWidth, h = T.info.offsetHeight, W = document.documentElement.clientWidth, gap = 8;
+  let x = a.right + gap, y = a.top + a.height / 2 - h / 2;
+  if (x + w > W - gap) x = a.left - gap - w;
+  if (x < gap) { x = a.left + a.width / 2 - w / 2; y = a.top > innerHeight - a.bottom ? a.top - gap - h : a.bottom + gap; }
+  T.info.style.left = Math.max(gap, Math.min(W - w - gap, x)) + 'px';
+  T.info.style.top = Math.max(gap, Math.min(innerHeight - h - gap, y)) + 'px';
+}
+
+// A land as a small tile in a player's list, colored by its city.
+function mini(at) {
+  const g = state.game, sq = board(g)[at], l = g.lands[at], e = el(`button.mini.c-${sq.set}` + (l?.mortgaged ? '.loan' : ''), { type: 'button', ariaLabel: `${placeName(sq.k)}, ${cityName(sq.set)}${l?.mortgaged ? ', ' + t('mortgaged') : ''}${l?.houses ? ', ' + t('houses')[l.houses] : ''}`, onclick: () => look(at, e) },
+    l?.houses === 5 ? mark('tower') : l?.houses ? el('b', {}, String(l.houses)) : CITIES[sq.set] ? '' : mark(sq.t === 'airport' ? 'airport' : sq.k));
+  e.about = { at, by: () => e };
+  return e;
+}
+const bySet = list => { const g = state.game, sets = new Map(); for (const at of list) { const { set } = board(g)[at]; sets.set(set, [...(sets.get(set) ?? []), at]); } return [...sets]; };
+// A land with its name, for the lists and for trades.
+function chip(at, tag = 'span') {
+  const g = state.game, sq = board(g)[at], l = g.lands[at];
+  return el(`${tag}.chip.c-${sq.set}` + (l?.mortgaged ? '.loan' : ''), { title: l?.mortgaged ? t('mortgaged') : '' }, el('i'), el('span', {}, placeName(sq.k)), l?.houses ? el('b.hs', {}, l.houses === 5 ? mark('tower') : [String(l.houses), mark('house')]) : '');
+}
+// Every land by color, or only one player's. Choosing one opens its card in the same window.
+function landsWindow(i = null) {
+  const g = state.game, all = board(g).flatMap((sq, at) => (isLand(sq) ? [at] : [])).sort((a, b) => SETS.indexOf(board(g)[a].set) - SETS.indexOf(board(g)[b].set) || a - b);
+  const list = i === null ? all : landsOf(g, i), box = el('.landlist');
+  const show = () => box.replaceChildren(...(list.length ? bySet(list).map(([set, ats]) => el('section', {}, el(`h3.c-${set}`, {}, cityName(set)), ats.map(at => {
+    const l = state.game.lands[at], b = el('button.landrow', { type: 'button', onclick: () => { box.replaceChildren(el('.details', {}, deed(at)), el('button.btn', { type: 'button', onclick: show }, t('lands'))); } }, chip(at), i === null && l ? face(state.game.seats[l.owner].id) : '', el('span.muted', {}, money(board(g)[at].price)));
+    return b;
+  }))) : [el('p.muted', {}, t('noLands'))]));
+  show();
+  dialog(el('h2', {}, i === null ? t('lands') : t('landsOf', { name: seatName(i) })), i === null ? '' : el('p.muted', {}, t('worth', { n: money(worth(g, i)) })), box, close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close')))).classList.add('wide');
+}
+
+// ---- Trading -------------------------------------------------------------------
+const PASS_ICON = () => mark('key');
+// One side of an offer, as everyone sees it.
+const tradeSide = (i, x) => colored(el('.tradeside', {}, el('.wperson', {}, face(state.game.seats[i].id), el('span.pname', {}, nameOf(state.game.seats[i].id))),
+  x.cash ? el('b.sum', {}, money(x.cash)) : '', x.lands.map(at => { const c = chip(at, 'button'); c.type = 'button'; c.about = { at, by: () => c }; c.onclick = () => look(at, c); return c; }), x.passes ? el('span.chip', {}, PASS_ICON(), `${t('jailPass')} \u00d7${x.passes}`) : ''), i);
+// Puts an offer together. start is an offer to change, seen from this player's side.
+function tradeWindow(to, start) {
+  const T = table, g = state.game, me = T.mine, draft = { give: { cash: 0, lands: [], passes: 0, ...start?.give }, get: { cash: 0, lands: [], passes: 0, ...start?.get } };
+  const send = el('button.btn.primary', { type: 'button' }, t('send')), hint = el('small.muted', {}, t('bothSides'));
+  const full = x => x.cash || x.lands.length || x.passes;
+  const paint = () => { const ok = full(draft.give) && full(draft.get); send.disabled = !ok; hint.style.visibility = ok ? 'hidden' : ''; };
+  const column = (i, label, x) => {
+    const s = g.seats[i], field = el('input.field', { type: 'number', inputMode: 'numeric', min: 0, max: s.cash, step: 10, value: x.cash, ariaLabel: `${label}: ${t('cash')}`, oninput: () => set(Number(field.value), true), onchange: () => set(Number(field.value)) });
+    const set = (n, typing) => { x.cash = Math.max(0, Math.min(s.cash, Math.round(n) || 0)); if (!typing) field.value = x.cash; paint(); };
+    const toggle = at => { const b = chip(at, 'button'); b.type = 'button'; b.ariaPressed = String(x.lands.includes(at)); b.onclick = () => { x.lands = x.lands.includes(at) ? x.lands.filter(y => y !== at) : [...x.lands, at]; b.ariaPressed = String(x.lands.includes(at)); paint(); }; return b; };
+    const pass = s.passes.length ? el('button.chip', { type: 'button', ariaPressed: String(!!x.passes), onclick: e => { x.passes = x.passes ? 0 : 1; e.currentTarget.ariaPressed = String(!!x.passes); paint(); } }, PASS_ICON(), el('span', {}, t('jailPass'))) : '';
+    const step = (by, sign, name) => el('button.btn', { type: 'button', ariaLabel: `${label}: ${name}`, onclick: () => set(x.cash + by) }, sign);
+    const lands = landsOf(g, i).filter(at => canTrade(g, i, at));
+    return colored(el('.tradecol', {}, el('p', {}, el('b', {}, label), el('small.muted', {}, money(s.cash))), el('.amount', {}, step(-50, '\u2212', t('less')), field, step(50, '+', t('more'))), lands.map(toggle), pass, !lands.length && !pass && el('small.muted', {}, t('noLands'))), i);
+  };
+  T.offer?.close();
+  const d = T.offer = dialog(el('h2', {}, t('tradeWith', { name: seatName(to) })), el('.tradecols', {}, column(me, t('youGive'), draft.give), column(to, t('youGet'), draft.get)), hint,
+    close => { send.onclick = () => { close(); act({ t: 'trade', to, ...draft }); }; return el('.row', {}, send, el('button.btn', { onclick: close }, t('cancel'))); });
+  d.classList.add('wide');
+  d.addEventListener('close', () => { if (T.offer === d) T.offer = null; });
+  paint();
+}
+
+// ---- Movement and money -----------------------------------------------------------
+const middle = node => { const r = node.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+function fly(node, from, to, ms = FLY_MS) {
+  node.classList.add('flying');
+  document.body.append(node);
+  const at = ([x, y], size) => `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${size})`, mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 24];
+  node.animate([{ transform: at(from, .6), opacity: 0 }, { transform: at(from, 1), opacity: 1, offset: .15 }, { transform: at(mid, 1.15), opacity: 1, offset: .55 }, { transform: at(to, 1), opacity: 1, offset: .95 }, { transform: at(to, .8), opacity: 0 }],
+    { duration: ms, easing: 'cubic-bezier(.45, .1, .3, 1)', fill: 'both' }).finished.finally(() => node.remove());
+}
+function setCash(P, n) { P.shown = n; P.cash.textContent = money(n); }
+function bump(P, by) {
+  const b = el('span.bump' + (by < 0 ? '.minus' : ''), { ariaHidden: 'true' }, (by > 0 ? '+' : '\u2212') + money(Math.abs(by)));
+  P.root.append(b);
+  setTimeout(() => b.remove(), 1200);
+}
+// Plays what has just been paid: cash crosses the table and the totals follow.
+function pay(T, g) {
+  const quick = still(), sums = new Map(), add = (i, n) => i !== null && sums.set(i, (sums.get(i) ?? 0) + n);
+  for (const [from, to, n] of g.now.moves) {
+    if (!n) continue;
+    if (!quick) fly(el('span.bill', {}, money(n)), middle(from === null ? T.mid : T.people[from].cash), middle(to === null ? T.mid : T.people[to].cash));
+    add(from, -n);
+    add(to, n);
+  }
+  for (const [i, n] of sums) T.after(quick || n < 0 ? 0 : FLY_MS, () => { setCash(T.people[i], state.game.seats[i].cash); if (n) bump(T.people[i], n); });
+}
+// Tokens stand on the inner edge of a square, clear of its name. Players on the same square stand
+// side by side: two in a row, or three on a corner, towards the middle of the board.
+function tokenAt(at, k, n) {
+  const { x, y, side } = spot(at), corner = at % 10 === 0, wide = corner ? 3 : 2, row = Math.floor(k / wide), inRow = Math.min(wide, n - row * wide);
+  const along = (k % wide - (inRow - 1) / 2) * 3.4, inward = corner ? 3.2 - row * 3.4 : 4.9 - row * 3.4;
+  const [dx, dy] = { b: [along, -inward], t: [along, inward], l: [inward, along], r: [-inward, along] }[side];
+  return { left: `${x + dx}%`, top: `${y + dy}%` };
+}
+function drawTokens(T, g, fresh) {
+  const here = new Map();
+  g.seats.forEach((s, i) => { if (!s.out) here.set(s.at, [...(here.get(s.at) ?? []), i]); });
+  g.seats.forEach((s, i) => {
+    const e = T.tokens[i], group = here.get(s.at) ?? [];
+    e.hidden = !!s.out;
+    e.classList.toggle('turn', g.turn === i && g.phase !== 'over');
+    if (s.out) return;
+    const end = tokenAt(s.at, group.indexOf(i), group.length);
+    Object.assign(e.style, end);
+    if (!fresh || g.phase !== 'moving' || g.now.who !== i || still()) return;
+    const { from, n, t: kind } = g.now, hops = kind === 'arrest' ? [from, s.at] : Array.from({ length: Math.abs(n) + 1 }, (_, k) => (from + Math.sign(n) * k + 40) % 40);
+    const steps = hops.map(at => tokenAt(at, 0, 1));
+    steps[steps.length - 1] = end;
+    e.animate(steps, { duration: walkMs(g.now) - 150, easing: kind === 'arrest' ? 'ease-in-out' : 'linear' });
+  });
+}
+function drawDice(T, g, can) {
+  const roll = g.phase === 'rolling', fresh = roll && T.rolled !== g.rolls;
+  const shown = can || (g.dice && ['rolling', 'moving'].includes(g.phase));
+  T.throw.hidden = !shown;
+  T.throw.classList.toggle('pick', can);
+  T.throw.disabled = !can;
+  if (!g.dice) { T.dice.forEach((d, i) => setDie(d, [5, 2][i])); return; }
+  if (fresh) {
+    T.rolled = g.rolls;
+    clearInterval(T.spin);
+    const end = Date.now() + ROLL_MS - 200;
+    const turn = () => {
+      const over = Date.now() >= end || still();
+      state.game?.dice?.forEach((n, i) => setDie(T.dice[i], over ? n : 1 + Math.floor(Math.random() * 6)));
+      T.throw.classList.toggle('tumble', !over);
+      if (over) clearInterval(T.spin);
+    };
+    T.spin = setInterval(turn, 80);
+    turn();
+  } else if (!roll) {
+    clearInterval(T.spin);
+    T.throw.classList.remove('tumble');
+    g.dice.forEach((n, i) => setDie(T.dice[i], n));
+  }
+}
+
+// ---- The middle of the board: what is happening and what to do ------------------------
+// A border that drains until time is up.
+function ring(node, left, ms) {
+  const r = el('span.countdown', { ariaHidden: 'true' });
+  r.innerHTML = '<svg><rect pathLength="1"/></svg>';
+  r.style.setProperty('--ms', ms + 'ms');
+  r.style.setProperty('--gone', left - ms + 'ms');
+  node.append(r);
+  return node;
+}
+function drawMid(T, g, myTurn) {
+  const { missing } = T, me = T.mine, s = g.seats[g.turn], name = nameOf(s.id), who = myTurn ? t('yourTurn') : t('turnOf', { name }), sq = board(g)[s.at];
+  const button = (label, onclick, cls = '', pic) => el('button.btn' + cls, { type: 'button', onclick }, pic ? mark(pic) : '', label);
+  const say = (head, small = '') => { T.status.replaceChildren(el('b', {}, head), small ? el('small', {}, small) : ''); };
+  const line = (from, to, n) => el('.payline', {}, from === null ? '' : face(g.seats[from].id), el('b', {}, money(n)), to === null ? '' : [mark('arrow'), face(g.seats[to].id)]);
+  let show = [];
+  T.mid.className = 'mid p-' + g.phase;
+  if (missing.length) { say(t('waiting', { names: missing.map(nameOf).join(t('sep')) })); return T.prompt.replaceChildren(); }
+  switch (g.phase) {
+    case 'roll':
+      if (s.jail) say(who, myTurn ? t('jailRoll') : t('inJail', { n: s.jail })); else say(g.doubles ? t('again') : who, myTurn ? t('tapRoll') : g.doubles ? name : '');
+      if (myTurn && s.jail) show = [el('.row', {}, button(t('bail', { n: money(BAIL) }), () => act({ t: 'bail' })), s.passes.length ? button(t('usePass'), () => act({ t: 'pass' }), '', 'key') : '')];
+      if (show.length) show[0].firstChild.disabled = s.cash < BAIL;
+      break;
+    case 'rolling': say(who, t('rolling')); break;
+    case 'moving': say(g.now.t === 'arrest' ? t('toJail', { name }) : t('rolled', { n: total(g) }), g.now.t === 'arrest' ? '' : t('moving', { place: placeName(sq.k) })); break;
+    case 'offer': {
+      const poor = s.cash < sq.price, c = landCard(sq);
+      c.classList.toggle('pick', myTurn && !poor);
+      c.type = 'button';
+      if (myTurn && !poor) { c.onclick = () => act({ t: 'buy' }); c.querySelector('.cost').textContent = t('buy', { n: money(sq.price) }); }
+      else { c.onclick = () => look(s.at, c); c.about = { at: s.at, by: () => c, tapOnly: true }; }
+      say(who, !myTurn ? t('theyOffer') : poor ? t('offerPoor', { n: money(sq.price - s.cash) }) : t('offer'));
+      show = [c, myTurn ? button(t(g.sale === 'none' ? 'noBuy' : 'toAuction'), () => act({ t: 'leave' })) : ''];
+      break;
+    }
+    case 'auction': {
+      const { at, bid, by, outs } = g.auction, land = board(g)[at], mine = by === me, out = outs.includes(me) || g.seats[me].out, c = landCard(land), can = canBid(g, me);
+      c.type = 'button';
+      c.about = { at, by: () => c, tapOnly: true };
+      c.onclick = () => look(at, c);
+      say(t('auction'), by === null ? t('noBids') : mine ? t('leading') : t('topBid', { name: seatName(by) }));
+      const box = el('.lot', {}, c, el('.high', {}, by === null ? el('b', {}, money(0)) : [face(g.seats[by].id), el('b', {}, money(bid))]));
+      if (g.clock) ring(box, g.clock.left, g.clock.ms);
+      const steps = can ? [10, 50, 100].map(n => bid + n).filter(n => n <= g.seats[me].cash) : [];
+      if (can && !steps.length) steps.push(g.seats[me].cash);
+      show = [box, el('.bids', {}, can ? [...steps.map(n => button(money(n), () => act({ t: 'bid', at, n }), '.bid')), button(t('fold'), () => act({ t: 'fold', at }))] : el('small.muted', {}, mine ? '' : out ? t('folded') : t('cantBid')))];
+      break;
+    }
+    case 'card': {
+      const { deck, key } = g.now, { to } = CARDS[deck][key];
+      say(who, '');
+      show = [ring(el(`.drawn.c-${deck}`, {}, el('.deedhead', {}, mark(deck), el('b', {}, placeName(deck))), el('p', {}, t('cards')[deck][key].replace('{place}', to == null ? '' : placeName(board(g)[to].k)))), CARD_MS, CARD_MS)];
+      break;
+    }
+    case 'pay': case 'traded': {
+      const { t: kind, moves } = g.now, [from, to, n] = moves?.[0] ?? [null, null, 0];
+      if (g.phase === 'traded') { say(t('traded', { from: seatName(g.now.from), to: seatName(g.now.to) })); show = [el('.offerbox', {}, tradeSide(g.now.from, g.now.give), tradeSide(g.now.to, g.now.get))]; break; }
+      if (kind === 'out') { say(t('out', { name: seatName(g.now.who) })); show = [el('.payline', {}, face(g.seats[g.now.who].id))]; break; }
+      const many = moves.length > 1;
+      say(kind === 'buy' ? t('bought', { name: seatName(from), place: placeName(board(g)[g.now.at].k) }) : kind === 'go' ? t('lap', { name: seatName(to) })
+        : many ? t(moves[0][1] === moves[1][1] ? 'split' : 'splits', { name: seatName(moves[0][1] === moves[1][1] ? to : from) }) : from === null ? t('gets', { name: seatName(to) }) : t('paid', { from: seatName(from), to: seatName(to) }));
+      show = [many ? line(moves[0][1] === moves[1][1] ? null : from, moves[0][1] === moves[1][1] ? to : null, moves.reduce((a, m) => a + m[2], 0)) : line(from, to, n)];
+      break;
+    }
+    case 'debt': {
+      const { from, to, n } = g.debts[0], mine = from === me;
+      say(mine ? t('owe', { to: seatName(to) }) : t('theyOwe', { name: seatName(from), to: seatName(to) }), mine ? t('oweText') : t('theyRaise'));
+      show = [line(from, to, n), mine ? button(t('giveUp'), giveUp, '.danger') : ''];
+      break;
+    }
+    case 'trade': {
+      const { from, to, give, get } = g.trade, mine = to === me;
+      say(t('offerTo', { from: seatName(from), to: seatName(to) }), mine ? '' : t('waitAnswer', { name: seatName(to) }));
+      const box = el('.offerbox', {}, tradeSide(from, give), tradeSide(to, get));
+      if (g.clock) ring(box, g.clock.left, g.clock.ms);
+      show = [box, mine ? el('.row', {}, button(t('accept'), () => act({ t: 'accept' }), '.pass'), g.trade.replies < MAX_OFFERS ? button(t('change'), () => tradeWindow(from, { give: get, get: give })) : '', button(t('decline'), () => act({ t: 'decline' })))
+        : from === me ? button(t('takeBack'), () => act({ t: 'decline' })) : ''];
+      break;
+    }
+    case 'end':
+      say(who, t(myTurn ? 'endText2' : 'theyEnd'));
+      if (myTurn) show = [button(t('endTurn'), () => act({ t: 'end' }), '.pass')];
+      break;
+    case 'over': say(t('wins', { name: seatName(g.winner) })); show = [button(t('result'), () => { T.hide = false; T.result.hidden = false; })];
+  }
+  T.prompt.replaceChildren(...show.filter(Boolean));
+}
+function giveUp() {
+  dialog(el('h2', {}, t('giveUpSure')), el('p', {}, t('giveUpText')), close => el('.row', {},
+    el('button.btn.primary.first', { onclick: close }, t('keepPlaying')), el('button.btn.danger', { onclick: () => { close(); act({ t: 'quit' }); } }, t('giveUp'))))
+    .querySelector('.first').focus({ preventScroll: true });
+}
+
+// The host can end the wait. It cannot be closed: it goes away when everyone is back.
+function askHost(T, missing) {
+  clearTimeout(T.asking);
+  if (!missing.length || state.you !== state.host) {
+    T.ask?.remove();
+    T.ask = null;
+    return;
+  }
+  const show = () => {
+    if (table !== T) return;
+    T.ask?.remove();
+    T.ask = el('.ask', { role: 'alertdialog', ariaLabel: t('waitTitle') }, el('h2', {}, t('waitTitle')),
+      el('.missing', {}, missing.map(id => el('.waitfor', {}, face(id), el('span.pname', {}, nameOf(id))))), el('p.muted', {}, t('waitText')),
+      el('button.btn.danger', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')));
+    T.view.append(T.ask);
+  };
+  if (T.ask) show();
+  else T.asking = setTimeout(show, 1500); // a quick reload should not flash it
+}
+
+function drawTable() {
+  const g = state.game;
+  if (table?.no !== g.no) table = buildTable(g);
+  const T = table, first = T.step === null, moved = T.step !== state.step, over = g.phase === 'over', me = T.mine;
+  T.step = state.step;
+  T.missing = over ? [] : g.seats.filter(s => !s.out && !state.players.find(p => p.id === s.id)?.online).map(s => s.id);
+  const active = actor(g), mine = !T.missing.length && active === me, myTurn = mine && g.turn === me;
+  const managing = mine && ['roll', 'offer', 'end', 'debt'].includes(g.phase);
+  if (moved && T.offer && !managing && g.phase !== 'trade') T.offer.close(); // the moment to trade has passed
+  T.debug.replaceChildren(debugTools() ?? '');
+
+  T.squares.forEach((e, at) => {
+    const l = g.lands[at];
+    colored(e, l?.owner);
+    e.classList.toggle('owned', !!l);
+    e.classList.toggle('loan', !!l?.mortgaged);
+    e.classList.toggle('pick', managing && l?.owner === me && (g.phase === 'debt' ? canSell(g, me, at) || canMortgage(g, me, at) : canBuild(g, me, at)));
+    e.classList.toggle('here', !over && (g.phase === 'auction' ? g.auction.at === at : g.seats[g.turn].at === at && g.phase !== 'moving'));
+    const n = l?.houses ?? 0;
+    if (e.houses.n !== n) { e.houses.n = n; e.houses.replaceChildren(...(n === 5 ? [el('i.tower')] : Array.from({ length: n }, () => el('i')))); }
+    e.ariaLabel = placeName(board(g)[at].k) + (l ? `, ${seatName(l.owner)}` : '') + (n ? `, ${t('houses')[n]}` : '');
+  });
+  T.people.forEach(P => {
+    const s = g.seats[P.i];
+    paintAvatar(P.avatar, nameOf(P.id), pictureOf(P.id), seedOf(P.id));
+    paintAvatar(T.tokens[P.i], nameOf(P.id), pictureOf(P.id), seedOf(P.id));
+    P.name.textContent = nameOf(P.id);
+    // A purple box around whoever has to act: the player whose turn it is, or the one asked.
+    P.root.classList.toggle('turn', !over && (active ?? g.turn) === P.i);
+    P.root.classList.toggle('away', T.missing.includes(P.id));
+    P.root.classList.toggle('isout', !!s.out);
+    P.root.classList.toggle('folded', g.phase === 'auction' && g.auction.outs.includes(P.i));
+    P.tags.replaceChildren(...[s.out ? el('small.muted', {}, t('isOut')) : '', s.jail ? el('span', { title: t('jailed') }, mark('jail')) : '', s.passes.length ? el('span', { title: t('jailPass') }, mark('key')) : ''].filter(Boolean));
+    P.trade.hidden = !(managing && !s.out && g.offers < MAX_OFFERS);
+    P.trade.title = P.trade.ariaLabel = t('tradeWith', { name: nameOf(P.id) });
+    const list = landsOf(g, P.i), sig = list.map(at => `${at}${g.lands[at].houses}${g.lands[at].mortgaged}`).join();
+    if (P.sig !== sig || !P.lands.firstChild) {
+      P.sig = sig;
+      P.lands.ariaLabel = t('landsOf', { name: nameOf(P.id) });
+      P.lands.replaceChildren(...(list.length ? bySet(list).map(([set, ats]) => el(`.group.c-${set}` + (ownsSet(g, P.i, set) ? '.whole' : ''), {}, ats.map(mini))) : [el('small.muted', {}, t('noLands'))]));
+    }
+  });
+  const flowing = moved && !first && ['pay', 'traded'].includes(g.phase) && g.now.moves;
+  if (flowing) {
+    pay(T, g);
+    const busy = new Set(g.now.moves.flat());
+    T.people.forEach(P => { if (!busy.has(P.i)) setCash(P, g.seats[P.i].cash); });
+  } else if (moved || first) T.people.forEach(P => setCash(P, g.seats[P.i].cash));
+  drawTokens(T, g, moved && !first);
+  drawDice(T, g, myTurn && g.phase === 'roll');
+  if (moved || first || T.wasMissing !== T.missing.length) drawMid(T, g, myTurn);
+  T.wasMissing = T.missing.length;
+  drawInfo();
+  askHost(T, T.missing);
+  drawResult(T, g, over);
+}
+
+function drawResult(T, g, over) {
+  const seen = !!T.result; // only the first showing is animated
+  T.result?.remove();
+  T.result = null;
+  if (!over) return;
+  const host = state.you === state.host, enough = state.players.filter(p => p.online).length >= MIN_PLAYERS, w = g.seats[g.winner];
+  const person = s => el('.wperson', {}, face(s.id), el('span.pname', {}, nameOf(s.id)));
+  T.result = el('.veil' + (seen ? '.seen' : ''), { hidden: !!T.hide }, el('.result', { role: 'dialog', ariaLabel: t('result') },
+    el('.won', {}, person(w), el('.estate', {}, el('b', {}, money(w.cash)), el('.lands', {}, bySet(landsOf(g, g.winner)).map(([set, ats]) => el(`.group.c-${set}` + (ownsSet(g, g.winner, set) ? '.whole' : ''), {}, ats.map(mini)))))),
+    el('div', {}, el('h2', {}, w.id === state.you ? t('youWin') : t('wins', { name: nameOf(w.id) })), el('p.muted', {}, t('winText'))),
+    el('.losers', {}, g.seats.filter(s => s !== w).sort((a, b) => b.out - a.out).map(person)),
+    host ? el('.row', {}, el('button.btn.primary', { disabled: !enough, onclick: () => net.send({ t: 'start' }) }, t('playAgain')), el('button.btn', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')))
+      : el('p.muted', {}, t('waitAgain')),
+    el('.row', {}, el('button.link', { onclick: () => { T.hide = true; T.result.hidden = true; } }, t('seeBoard')), !host && el('button.link', { onclick: leave }, t('leave')))));
+  T.view.append(T.result);
+}
+
+function render() {
+  if (state.game?.seats.some(s => s.id === state.you)) drawTable();
+  else lobby();
+}
+
+// Reloading mid-game drops you straight back into your seat.
+keyReady.then(() => {
+  if (store.get('name' + mySlot)) Object.assign(me, { name: cleanName(store.get('name' + mySlot)), avatar: store.get('avatar' + mySlot) });
+  if (!me.name) saveMe({ ...me, name: randomName() }); // kept until they change it
+  const link = codeFromLink();
+  if (link && store.get('room' + mySlot) === link) enter(link, false);
+  else home();
+});
+addEventListener('hashchange', () => { const c = codeFromLink(); if (c && c !== code) { net?.close(); net = state = null; home(); } });
