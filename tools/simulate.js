@@ -41,7 +41,7 @@ if (process.argv[2] === 'balance') {
     }
     rounds.sort((a, b) => a - b);
     console.log(`\n${mode} ${sale}: rounds median ${rounds[rounds.length >> 1]}, 90% ${rounds[Math.floor(rounds.length * .9)]}, unfinished ${open}/${N}, trades per game ${(trades / N).toFixed(1)}`);
-    for (const s of G.SETS) { const x = stat[s]; console.log(s.padEnd(9), `landings ${(100 * x.land / rolls).toFixed(1)}%`, `rent per game ${Math.round(x.rent / N)}`.padEnd(22), `owned in full ${(x.full / N).toFixed(2)}`, `wins then ${(100 * x.won / Math.max(1, x.full)).toFixed(0)}%`); }
+    for (const s of G.SETS) if (G.members({ mode }, s).length) { const x = stat[s]; console.log(s.padEnd(9), `landings ${(100 * x.land / rolls).toFixed(1)}%`, `rent per game ${Math.round(x.rent / N)}`.padEnd(22), `owned in full ${(x.full / N).toFixed(2)}`, `wins then ${(100 * x.won / Math.max(1, x.full)).toFixed(0)}%`); }
   }
 }
 if (process.argv[2] === 'levels') {

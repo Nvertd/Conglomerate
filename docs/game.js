@@ -3,7 +3,7 @@ export const MIN_PLAYERS = 2, MAX_PLAYERS = 6;
 export const START = { min: 500, max: 5000, step: 100, normal: 1500 }; // starting balance
 export const SALARY = { min: 0, max: 1000, step: 50, normal: 200 };    // cash each time around
 export const SALES = ['choose', 'auction', 'none']; // unowned land: buy or auction, always auction, buy or leave it
-export const MODES = ['classic', 'full'];           // full: no chance or tax squares, eight extra lands
+export const MODES = ['classic', 'full'];           // full: no chance or tax squares, more lands and landmarks
 export const BAIL = 50, JAIL = 10, MIN_RAISE = 10, MAX_OFFERS = 5;
 
 // ---- The board ---------------------------------------------------------------
@@ -11,11 +11,14 @@ export const BAIL = 50, JAIL = 10, MIN_RAISE = 10, MAX_OFFERS = 5;
 export const CITIES = ['la', 'taipei', 'saopaulo', 'tokyo', 'london', 'moscow', 'madrid', 'delhi'];
 // One color per area of the city, from the cheapest to the dearest. The value is the price of one house.
 export const COLORS = { brown: 50, sky: 50, pink: 100, orange: 100, red: 150, yellow: 150, green: 200, blue: 200 };
-export const SETS = [...Object.keys(COLORS), 'station', 'utility'];
+export const SETS = [...Object.keys(COLORS), 'station', 'utility', 'sight'];
 // rent: alone, then with 1 to 4 houses, then with a tower.
 const street = (k, set, price, ...rent) => ({ t: 'street', k, set, price, rent, build: COLORS[set] });
 const station = k => ({ t: 'station', k, set: 'station', price: 200 });
 const utility = k => ({ t: 'utility', k, set: 'utility', price: 150 });
+const sight = k => ({ t: 'sight', k, set: 'sight', price: 160 });
+export const UTILITY = [0, 4, 10, 16]; // times the dice, by how many the owner has
+export const SIGHT = 5; // a landmark's rent: this, times the owner's landmarks, times all of their lands
 const card = deck => ({ t: 'card', k: deck }), tax = (k, n) => ({ t: 'tax', k, n });
 const CLASSIC = [
   { t: 'go', k: 'go' },
@@ -41,27 +44,21 @@ const CLASSIC = [
   { t: 'arrest', k: 'arrest' },
   street('green1', 'green', 300, 26, 130, 390, 900, 1100, 1275),
   street('green2', 'green', 300, 26, 130, 390, 900, 1100, 1275), card('fund'),
-  street('green4', 'green', 320, 28, 150, 450, 1000, 1200, 1400), station('station4'), card('chance'),
-  street('blue2', 'blue', 350, 35, 175, 500, 1100, 1300, 1500), tax('luxuryTax', 100),
-  street('blue4', 'blue', 400, 50, 200, 600, 1400, 1700, 2000),
+  street('green3', 'green', 320, 28, 150, 450, 1000, 1200, 1400), station('station4'), card('chance'),
+  street('blue1', 'blue', 350, 35, 175, 500, 1100, 1300, 1500), tax('luxuryTax', 100),
+  street('blue2', 'blue', 400, 50, 200, 600, 1400, 1700, 2000),
 ];
-// Without chance and tax there are eight empty squares. Each joins the area beside it, so every
-// area becomes one unbroken row: four lands, or three around a utility.
-// Blue would earn twice as much with four lands at full rent, so its rents come down.
+// Without chance and tax there are eight empty squares. Four join the cheap and middle areas beside them.
+// The dear areas stay small, or nobody could finish them, so the rest are a third utility and three landmarks.
 const EXTRA = {
-  2: street('brown2', 'brown', 60, 4, 20, 60, 180, 320, 450),
-  4: street('brown4', 'brown', 80, 6, 30, 90, 270, 400, 500),
+  2: street('brown2', 'brown', 60, 4, 20, 60, 180, 320, 450), 4: sight('sight1'),
   7: street('sky2', 'sky', 100, 6, 30, 90, 270, 400, 550),
   17: street('orange2', 'orange', 180, 14, 70, 200, 550, 750, 950),
   22: street('red2', 'red', 220, 18, 90, 250, 700, 875, 1050),
-  33: street('green3', 'green', 300, 26, 130, 390, 900, 1100, 1275),
-  36: street('blue1', 'blue', 330, 28, 150, 450, 1000, 1200, 1400),
-  37: street('blue2', 'blue', 350, 30, 160, 470, 1050, 1250, 1450),
-  38: street('blue3', 'blue', 370, 32, 170, 490, 1100, 1300, 1500),
-  39: street('blue4', 'blue', 400, 40, 200, 550, 1200, 1400, 1600),
+  33: sight('sight2'), 36: utility('net'), 38: sight('sight3'),
 };
 export const BOARDS = { classic: CLASSIC, full: CLASSIC.map((sq, i) => EXTRA[i] ?? sq) };
-export const SUPPLY = { classic: { houses: 32, towers: 12 }, full: { houses: 44, towers: 16 } };
+export const SUPPLY = { classic: { houses: 32, towers: 12 }, full: { houses: 38, towers: 14 } };
 export const board = g => BOARDS[g.mode];
 export const isLand = sq => !!sq.set;
 const membersOf = Object.fromEntries(MODES.map(m => [m, Object.fromEntries(SETS.map(s => [s, BOARDS[m].flatMap((sq, i) => (sq.set === s ? [i] : []))]))]));
@@ -94,7 +91,7 @@ function shuffle(list, rnd) {
 }
 export function newGame(ids, { first = 0, no = 1, start = START.normal, salary = SALARY.normal, sale = 'choose', mode = 'classic', city = CITIES[0] } = {}, rnd = chance) {
   return {
-    no, mode, city, start, salary, sale, turn: first, round: 1, begins: first, phase: 'roll', dice: null, doubles: 0, again: false, offers: 0, rolls: 0,
+    v: 2, no, mode, city, start, salary, sale, turn: first, round: 1, begins: first, phase: 'roll', dice: null, doubles: 0, again: false, offers: 0, rolls: 0,
     seats: ids.map(id => ({ id, cash: start, at: 0, jail: 0, passes: [], out: 0 })), // jail: which try comes next. out: the order of leaving
     lands: {}, // square -> { owner, houses (5 is a tower), mortgaged }
     ...SUPPLY[mode], decks: Object.fromEntries(DECKS.map(d => [d, shuffle(Object.keys(CARDS[d]), rnd)])),
@@ -120,8 +117,10 @@ export const worth = (g, i) => g.seats[i].cash + landsOf(g, i).reduce((n, at) =>
 export function rentAt(g, at, dice = 7, special = false) {
   const sq = board(g)[at], l = g.lands[at];
   if (!l || l.mortgaged) return 0;
-  if (sq.t === 'station') return 25 * 2 ** (members(g, 'station').filter(x => ownerOf(g, x) === l.owner).length - 1) * (special ? 2 : 1);
-  if (sq.t === 'utility') return dice * (special || ownsSet(g, l.owner, 'utility') ? 10 : 4);
+  const same = members(g, sq.set).filter(x => ownerOf(g, x) === l.owner).length;
+  if (sq.t === 'station') return 25 * 2 ** (same - 1) * (special ? 2 : 1);
+  if (sq.t === 'utility') return dice * (special ? 10 : UTILITY[same]);
+  if (sq.t === 'sight') return SIGHT * same * landsOf(g, l.owner).length;
   return l.houses ? sq.rent[l.houses] : sq.rent[0] * (ownsSet(g, l.owner, sq.set) ? 2 : 1);
 }
 

@@ -33,7 +33,7 @@ export class Room {
     this.later = later ?? ((fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); });
     this.players = data?.players ?? []; // key is private to its owner; id is public. Bots have no key and are always online
     this.owner = data?.owner ?? null; // who created the room
-    this.game = data?.game?.city ? data.game : null; // games from before cities had their own boards can't go on
+    this.game = data?.game?.city && (data.game.v === 2 || data.game.mode === 'classic') ? data.game : null; // games on a board that has changed since can't go on
     this.nextId = data?.nextId ?? 1;
     this.nextNo = data?.nextNo ?? 1;
     this.first = data?.first ?? null; // who started the last game

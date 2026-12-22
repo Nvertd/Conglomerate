@@ -35,9 +35,21 @@ test('both boards', () => {
   assert.equal(classic.filter(G.isLand).reduce((n, s) => n + s.price, 0), 5690);
   assert.equal(full.filter(G.isLand).length, 36);
   assert.ok(!full.some(s => ['card', 'tax'].includes(s.t)));
-  for (const set of Object.keys(G.COLORS)) assert.equal(G.members({ mode: 'full' }, set).length, ['pink', 'yellow'].includes(set) ? 3 : 4);
+  for (const set of Object.keys(G.COLORS)) assert.equal(G.members({ mode: 'full' }, set).length, { blue: 2, brown: 3, pink: 3, yellow: 3, green: 3 }[set] ?? 4, set);
+  assert.deepEqual(['station', 'utility', 'sight'].map(s => G.members({ mode: 'full' }, s).length), [4, 3, 3]);
 });
 
+test('landmarks and the third utility', () => {
+  const g = game(3, { mode: 'full' });
+  own(g, 1, 4); assert.equal(G.rentAt(g, 4), 5);
+  own(g, 1, 1, 6); assert.equal(G.rentAt(g, 4), 15, 'five for each land');
+  own(g, 1, 33); assert.equal(G.rentAt(g, 4), 40, 'ten with two landmarks');
+  own(g, 1, 38); assert.equal(G.rentAt(g, 38), 75, 'fifteen with three');
+  g.lands[38].mortgaged = true; assert.equal(G.rentAt(g, 38), 0);
+  own(g, 0, 12); assert.equal(G.rentAt(g, 12, 8), 32);
+  own(g, 0, 28); assert.equal(G.rentAt(g, 12, 8), 80);
+  own(g, 0, 36); assert.equal(G.rentAt(g, 36, 8), 128);
+});
 test('rent', () => {
   const g = game();
   own(g, 1, 1); assert.equal(G.rentAt(g, 1), 2);
@@ -362,17 +374,17 @@ test('every language has every text, with the same blanks', () => {
     assert.deepEqual([...mine.keys()].sort(), en.map(([k]) => k).sort(), tag);
     for (const [k, v] of en) assert.equal(blanks(mine.get(k)), blanks(v), `${tag} ${k}`);
     const { places, cities, boards, traits, traitHints } = STRINGS[tag];
-    for (const b of Object.values(G.BOARDS)) for (const s of b) if (s.t !== 'street' && s.t !== 'station') assert.ok(places[s.k], s.k);
+    for (const b of Object.values(G.BOARDS)) for (const s of b) if (!['street', 'station', 'sight'].includes(s.t)) assert.ok(places[s.k], s.k);
     // Every city names each area and all of its lands, once.
     for (const c of G.CITIES) {
       assert.ok(cities[c], c);
       const names = [];
-      for (const set of [...Object.keys(G.COLORS), 'station']) {
+      for (const set of [...Object.keys(G.COLORS), 'station', 'sight']) {
         const list = boards[c][set];
         assert.equal(list.length - 1, G.members({ mode: 'full' }, set).length, `${c} ${set}`);
         names.push(...list.slice(1));
       }
-      assert.equal(new Set(names).size, 34, c);
+      assert.equal(new Set(names).size, 33, c);
     }
     for (const k of TRAITS) assert.ok(traits[k] && traitHints[k], k);
   }

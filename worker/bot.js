@@ -9,7 +9,7 @@ export const STYLES = {
   builder: { guard: -.7, bid: 0, deals: 0, likes: {} },
   saver: { guard: .9, bid: -.25, deals: -.3, likes: {} },
   dealer: { guard: 0, bid: -.05, deals: .6, likes: {} },
-  collector: { guard: -.2, bid: .3, deals: 0, likes: { station: .6, utility: .5 } },
+  collector: { guard: -.2, bid: .3, deals: 0, likes: { station: .6, utility: .5, sight: .5 } },
 };
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 // What a bot carries through one game. refused: trades that were turned down, not asked again for a while.
@@ -17,7 +17,7 @@ export const newMind = style => ({ style, asked: -9, refused: {}, taste: Object.
 
 const LAND = .028; // how often a visitor's turn ends on a given square
 const FAIR = 25;   // what a trade must bring to be worth the trouble
-const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60] };
+const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60, 160], sight: [0, 20, 90, 220] };
 
 // What owning a whole area adds to the price of its lands: rent with three houses for the rest of
 // the game, less the houses. visits: how many times rivals will still pass by.
