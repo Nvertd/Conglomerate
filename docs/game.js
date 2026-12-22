@@ -132,7 +132,6 @@ export function canBuild(g, i, at) {
   return sq.t === 'street' && l?.owner === i && l.houses < 5 && ownsSet(g, i, sq.set) && members(g, sq.set).every(x => !g.lands[x].mortgaged)
     && evenly(g, sq.set, at, 1) && g.seats[i].cash >= sq.build && (l.houses === 4 ? g.towers : g.houses) > 0;
 }
-export const canBuildAny = (g, i) => landsOf(g, i).some(at => canBuild(g, i, at));
 export function canSell(g, i, at) {
   const l = g.lands[at];
   return l?.owner === i && l.houses > 0 && evenly(g, board(g)[at].set, at, -1);
@@ -426,8 +425,7 @@ function swap(g) {
 function proceed(g) {
   if (g.seats[g.turn].out) return nextTurn(g);
   if (g.again) { g.again = false; g.phase = 'roll'; }
-  else if (canBuildAny(g, g.turn)) g.phase = 'end'; // nothing else is worth waiting for
-  else nextTurn(g);
+  else g.phase = 'end'; // time to trade, build or mortgage until the player passes
 }
 function nextTurn(g) {
   do {

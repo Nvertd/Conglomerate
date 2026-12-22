@@ -137,7 +137,7 @@ export function think(g, i, traits, mind = newMind()) {
   if (best != null && s.cash - b[best].build >= keep) return say({ t: 'build', at: best }, 550);
   const loan = landsOf(g, i).filter(at => canClear(g, i, at) && s.cash - clearCost(b[at]) >= keep + 150);
   if (loan.length) return say({ t: 'clear', at: least(loan.map(at => [at, -rentAt({ ...g, lands: { ...g.lands, [at]: { ...g.lands[at], mortgaged: false } } }, at)])) }, 700);
-  if (g.phase === 'end') return say({ t: 'end' }, 700);
+  if (g.phase === 'end') return say({ t: 'end' }, 350);
 
   const eager = L.deals + late + habit * (style?.deals ?? 0);
   if (g.offers < 1 && !s.jail && g.round - mind.asked > 2 && Object.keys(g.lands).length > 8) {

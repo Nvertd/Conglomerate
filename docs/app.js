@@ -1,4 +1,4 @@
-import { BOARDS, CARDS, SETS, COLORS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLAYERS, MAX_PLAYERS, MAX_OFFERS, actor, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, isLand, landsOf, loanOf, members, ownerOf, ownsSet, sellGain, sellsAll, total, worth } from './game.js';
+import { alive, BOARDS, CARDS, SETS, COLORS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLAYERS, MAX_PLAYERS, MAX_OFFERS, actor, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, isLand, landsOf, loanOf, members, ownerOf, ownsSet, sellGain, sellsAll, total, worth } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, money, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
@@ -591,6 +591,11 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const act = msg => net?.send({ no: state.game.no, step: state.step, ...msg });
 const seatName = i => (i === null ? t('bank') : nameOf(state.game.seats[i].id));
 const seatColor = i => HUES[seedOf(state.game.seats[i].id)];
+// A text with every player's name in it shown in that player's color.
+const tinted = text => {
+  const seats = (state.game?.seats ?? []).map((s, i) => [nameOf(s.id), i]).filter(([n]) => n), by = new Map(seats);
+  return seats.length ? text.split(new RegExp(`\\b(${seats.map(([n]) => n).join('|')})\\b`)).map(x => (by.has(x) ? colored(el('span.tint', {}, x), by.get(x)) : x)) : [text];
+};
 const colored = (node, i) => { if (i == null) node.style.removeProperty('--o'); else node.style.setProperty('--o', seatColor(i)); return node; };
 
 // Where a square sits: its row and column in an 11 by 11 grid, and its center in percent.
@@ -629,20 +634,27 @@ function buildTable(g) {
   T.throw = el('button.dicebtn', { type: 'button', ariaLabel: t('roll'), onclick: () => act({ t: 'roll' }) }, T.dice);
   T.status = el('.status', { role: 'status' });
   T.prompt = el('.prompt');
-  T.mid = el('.mid', {}, T.status, T.throw, T.prompt);
+  T.acts = el('.acts', { role: 'group' });
+  T.mid = el('.mid', {}, T.status, T.throw, T.prompt, T.acts);
   T.board = el('.board', {}, T.squares, labels, T.mid, T.tokens);
   g.seats.forEach((s, i) => {
     const P = { id: s.id, i, mine: i === mineAt, avatar: el('.avatar'), name: el('.name'), cash: el('span.cash'), shown: s.cash, tags: el('span.tags') };
     P.lands = el('.lands', { role: 'group' });
-    P.trade = el('button.act.tradebtn', { type: 'button', onclick: () => tradeWindow(i) }, mark('swap'));
     P.root = colored(el('.person' + (P.mine ? '.self' : '')), i);
-    P.root.append(el('.idline', {}, el('button.who2', { type: 'button', onclick: () => landsWindow(i) }, P.avatar, P.name), P.tags, !P.mine && P.trade, P.cash), P.lands);
+    P.root.append(el('.idline', {}, el('button.who2', { type: 'button', onclick: () => landsWindow(i) }, P.avatar, P.name), P.tags, P.cash), P.lands);
+    // While choosing whom to trade with, a tap anywhere on a player starts an offer. A tap on a land of theirs asks for it.
+    P.root.addEventListener('click', e => {
+      if (T.mode !== 'trade' || !partners(state.game).includes(i)) return;
+      e.stopPropagation();
+      const at = aboutAt(e)?.at;
+      startTrade(i, at);
+    }, true);
     P.order = (i - mineAt + n) % n;
     T.people.push(P);
   });
   T.info = el('.details.window', { ariaLive: 'polite' });
   T.view = el('.game', {},
-    el('header.top', {}, el('b.cityname', {}, t('cities')[g.city]), T.debug = el('span'), el('button.link.tool', { type: 'button', title: t('lands'), ariaLabel: t('lands'), onclick: () => landsWindow() }, mark('lands'), el('span.word', {}, t('lands'))),
+    el('header.top', {}, el('b.cityname', {}, t('cities')[g.city]), T.debug = el('span'),
       tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), languageButton(), themeButton()),
     el('.table', {}, T.board, el('.side.of' + n, {}, [...T.people].sort((a, b) => a.order - b.order).map(P => P.root))), T.info);
   screen(T.view);
@@ -674,6 +686,8 @@ function options(at) {
 // Details show on hover with a mouse, and after a tap everywhere. A tap keeps them open.
 // by is the node that they must not cover.
 function look(at, by) {
+  const owner = ownerOf(state.game, at);
+  if (table.mode === 'trade' && partners(state.game).includes(owner)) return startTrade(owner, at);
   table.look = table.look?.at === at && table.look.by() === by ? null : { at, by: () => by };
   table.hover = null;
   drawInfo();
@@ -692,7 +706,7 @@ document.addEventListener('focusout', () => hover(null));
 // A tap anywhere else, or Escape, closes it.
 const unlook = () => { if (table?.look) { table.look = null; drawInfo(); } };
 document.addEventListener('click', e => { if (e.target.isConnected && !aboutAt(e) && !table?.info.contains(e.target)) unlook(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') unlook(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { unlook(); if (table?.mode) setMode(null); } });
 addEventListener('resize', () => { if (table) drawInfo(); });
 function drawInfo() {
   const T = table, about = T.look ?? T.hover;
@@ -728,20 +742,17 @@ function chip(at, tag = 'span', held = true) {
   const g = state.game, sq = board(g)[at], l = held ? g.lands[at] : null;
   return el(`${tag}.chip.c-${sq.set}` + (l?.mortgaged ? '.loan' : ''), { title: l?.mortgaged ? t('mortgaged') : '' }, el('i'), el('span', {}, placeName(sq.k)), l?.houses ? el('b.hs', {}, l.houses === 5 ? mark('tower') : [String(l.houses), mark('house')]) : '');
 }
-// One list of every land for each player, or for only one. Lands they don't own are gray.
-// Choosing one opens its card in the same window.
-function landsWindow(only = null) {
-  const g = state.game, n = g.seats.length, seats = only === null ? g.seats.map((_, k) => (table.mine + k) % n) : [only], box = el('.landlist' + (only === null ? '' : '.one'));
-  const row = (at, i) => {
+// Every land of the city, as one player holds it: lands they don't own are gray. Choosing one opens
+// its card in the same window.
+function landsWindow(i) {
+  const g = state.game, box = el('.landlist');
+  const row = at => {
     const mine = ownerOf(state.game, at) === i;
-    return el('button.landrow' + (mine ? '' : '.none'), { type: 'button', ariaLabel: `${placeName(board(g)[at].k)}, ${mine ? t('owned') : t('notOwned')}`, onclick: () => box.replaceChildren(el('.details', {}, deed(at)), el('button.btn', { type: 'button', onclick: show }, t('lands'))) }, chip(at, 'span', mine));
+    return el('button.landrow' + (mine ? '' : '.none'), { type: 'button', ariaLabel: `${placeName(board(g)[at].k)}, ${mine ? t('owned') : t('notOwned')}`, onclick: () => box.replaceChildren(el('.details', {}, deed(at)), el('button.btn', { type: 'button', onclick: show }, t('back'))) }, chip(at, 'span', mine));
   };
-  const show = () => box.replaceChildren(...seats.map(i => el('section', { ariaLabel: t('landsOf', { name: seatName(i) }) }, el('header', {}, face(state.game.seats[i].id), el('b', {}, seatName(i)), el('small.muted', {}, t('worth', { n: money(worth(state.game, i)) }))),
-    bySet(allLands(state.game)).map(([set, ats]) => el('.arealist' + (ownsSet(state.game, i, set) ? '.whole' : '') + `.c-${set}`, {}, el('small', {}, areaName(set)), ats.map(at => row(at, i)))))));
+  const show = () => box.replaceChildren(...bySet(allLands(state.game)).map(([set, ats]) => el(`.arealist.c-${set}`, {}, el('small', {}, areaName(set)), ats.map(row))));
   show();
-  const d = dialog(el('h2', {}, t('cities')[g.city]), box, close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
-  d.classList.add('wide');
-  d.style.setProperty('--n', seats.length);
+  dialog(el('header.owner', {}, face(g.seats[i].id), el('h2', {}, tinted(seatName(i))), el('small.muted', {}, t('worth', { n: money(worth(g, i)) }))), box, close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close')))).classList.add('wide');
 }
 
 // ---- Trading -------------------------------------------------------------------
@@ -765,11 +776,47 @@ function tradeWindow(to, start) {
     return colored(el('.tradecol', {}, el('p', {}, el('b', {}, label), el('small.muted', {}, money(s.cash))), el('.amount', {}, step(-50, '\u2212', t('less')), field, step(50, '+', t('more'))), lands.map(toggle), pass, !lands.length && !pass && el('small.muted', {}, t('nothing'))), i);
   };
   T.offer?.close();
-  const d = T.offer = dialog(el('h2', {}, t('tradeWith', { name: seatName(to) })), el('.tradecols', {}, column(me, t('youGive'), draft.give), column(to, t('youGet'), draft.get)), hint,
+  const d = T.offer = dialog(el('h2', {}, tinted(t('tradeWith', { name: seatName(to) }))), el('.tradecols', {}, column(me, t('youGive'), draft.give), column(to, t('youGet'), draft.get)), hint,
     close => { send.onclick = () => { close(); act({ t: 'trade', to, ...draft }); }; return el('.row', {}, send, el('button.btn', { onclick: close }, t('cancel'))); });
   d.classList.add('wide');
   d.addEventListener('close', () => { if (T.offer === d) T.offer = null; });
   paint();
+}
+
+// ---- Actions on your own turn ------------------------------------------------------
+// Trade, Build and Mortgage first mark what can be picked in yellow. The pick itself is made on the
+// board or on a player.
+const partners = g => alive(g).filter(i => i !== table.mine);
+const canPick = {
+  build: (g, me, at) => (g.phase !== 'debt' && canBuild(g, me, at)) || canSell(g, me, at),
+  mortgage: (g, me, at) => canMortgage(g, me, at) || (g.phase !== 'debt' && canClear(g, me, at)),
+  trade: (g, me, at) => { const o = ownerOf(g, at); return o !== null && o !== me && canTrade(g, o, at); },
+};
+function startTrade(to, at) {
+  const g = state.game;
+  setMode(null);
+  tradeWindow(to, at !== undefined && ownerOf(g, at) === to && canTrade(g, to, at) ? { get: { lands: [at] } } : undefined);
+}
+function setMode(mode) {
+  table.mode = mode;
+  table.look = table.hover = null;
+  drawTable();
+}
+function drawActs(T, g, managing) {
+  const me = T.mine, all = allLands(g), any = mode => all.some(at => canPick[mode](g, me, at)), owing = g.phase === 'debt';
+  const open = { trade: managing && g.offers < MAX_OFFERS && partners(g).length > 0, build: managing && any('build'), mortgage: managing && any('mortgage') };
+  if (!open[T.mode]) T.mode = null;
+  T.acts.hidden = !managing;
+  const button = (mode, pic, label) => el('button.btn', { type: 'button', disabled: !open[mode], ariaPressed: String(T.mode === mode), onclick: () => setMode(T.mode === mode ? null : mode) }, mark(pic), label);
+  if (managing) T.acts.replaceChildren(button('trade', 'swap', t('trade')), button('build', 'house', t(owing ? 'sell' : 'build')), button('mortgage', 'fund', t('mortgage')));
+  T.view.classList.toggle('choosing', !!T.mode);
+}
+const modeHint = (T, g) => (T.mode ? t({ trade: 'pickTrade', build: g.phase === 'debt' ? 'pickSell' : 'pickBuild', mortgage: 'pickMortgage' }[T.mode]) : '');
+function drawStatus(T, g) {
+  const [head, small] = T.said ?? ['', ''], hint = modeHint(T, g) || small, sig = head + '|' + hint;
+  if (T.status.sig === sig) return;
+  T.status.sig = sig;
+  T.status.replaceChildren(el('b', {}, tinted(head)), hint ? el('small', {}, tinted(hint)) : '');
 }
 
 // ---- Movement and money -----------------------------------------------------------
@@ -862,7 +909,7 @@ function ring(node, left, ms) {
 function drawMid(T, g, myTurn) {
   const { missing } = T, me = T.mine, s = g.seats[g.turn], name = nameOf(s.id), who = myTurn ? t('yourTurn') : t('turnOf', { name }), sq = board(g)[s.at];
   const button = (label, onclick, cls = '', pic) => el('button.btn' + cls, { type: 'button', onclick }, pic ? mark(pic) : '', label);
-  const say = (head, small = '') => { T.status.replaceChildren(el('b', {}, head), small ? el('small', {}, small) : ''); };
+  const say = (head, small = '') => { T.said = [head, small]; };
   const line = (from, to, n) => el('.payline', {}, from === null ? '' : face(g.seats[from].id), el('b', {}, money(n)), to === null ? '' : [mark('arrow'), face(g.seats[to].id)]);
   let show = [];
   T.mid.className = 'mid p-' + g.phase;
@@ -973,13 +1020,14 @@ function drawTable() {
   const managing = mine && ['roll', 'offer', 'end', 'debt'].includes(g.phase);
   if (moved && T.offer && !managing && g.phase !== 'trade') T.offer.close(); // the moment to trade has passed
   T.debug.replaceChildren(debugTools() ?? '');
+  drawActs(T, g, managing);
 
   T.squares.forEach((e, at) => {
     const l = g.lands[at];
     colored(e, l?.owner);
     e.classList.toggle('owned', !!l);
     e.classList.toggle('loan', !!l?.mortgaged);
-    e.classList.toggle('pick', managing && l?.owner === me && (g.phase === 'debt' ? canSell(g, me, at) || canMortgage(g, me, at) : canBuild(g, me, at)));
+    e.classList.toggle('pick', managing && (T.mode ? canPick[T.mode](g, me, at) : g.phase === 'debt' && (canSell(g, me, at) || canMortgage(g, me, at))));
     e.classList.toggle('here', !over && (g.phase === 'auction' ? g.auction.at === at : g.seats[g.turn].at === at && g.phase !== 'moving'));
     const n = l?.houses ?? 0;
     if (e.houses.n !== n) { e.houses.n = n; e.houses.replaceChildren(...(n === 5 ? [el('i.tower')] : Array.from({ length: n }, () => el('i')))); }
@@ -996,8 +1044,7 @@ function drawTable() {
     P.root.classList.toggle('isout', !!s.out);
     P.root.classList.toggle('folded', g.phase === 'auction' && g.auction.outs.includes(P.i));
     P.tags.replaceChildren(...[s.out ? el('small.muted', {}, t('isOut')) : '', s.jail ? el('span', { title: t('jailed') }, mark('jail')) : '', s.passes.length ? el('span', { title: t('jailPass') }, mark('key')) : ''].filter(Boolean));
-    P.trade.hidden = !(managing && !s.out && g.offers < MAX_OFFERS);
-    P.trade.title = P.trade.ariaLabel = t('tradeWith', { name: nameOf(P.id) });
+    P.root.classList.toggle('pick', T.mode === 'trade' && partners(g).includes(P.i));
     const list = landsOf(g, P.i), sig = list.map(at => `${at}${g.lands[at].houses}${g.lands[at].mortgaged}`).join();
     if (P.sig !== sig || !P.lands.firstChild) {
       P.sig = sig;
@@ -1014,6 +1061,7 @@ function drawTable() {
   drawTokens(T, g, moved && !first);
   drawDice(T, g, myTurn && g.phase === 'roll');
   if (moved || first || T.wasMissing !== T.missing.length) drawMid(T, g, myTurn);
+  drawStatus(T, g);
   T.wasMissing = T.missing.length;
   drawInfo();
   askHost(T, T.missing);

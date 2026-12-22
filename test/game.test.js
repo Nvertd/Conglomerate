@@ -11,7 +11,8 @@ import { stamped } from '../stamp.js';
 
 const rnd = n => Math.floor(Math.random() * n);
 const AUTO = ['rolling', 'moving', 'card', 'pay', 'traded'];
-const settle = g => { while (AUTO.includes(g.phase)) G.advance(g); };
+const play = g => { while (AUTO.includes(g.phase)) G.advance(g); };
+const settle = g => { play(g); if (g.phase === 'end') G.act(g, g.turn, { t: 'end' }); }; // and pass
 const roll = (g, a, b) => { const d = [a - 1, b - 1]; assert.ok(G.act(g, G.actor(g), { t: 'roll' }, () => d.shift())); settle(g); };
 const own = (g, i, ...ats) => ats.forEach(at => { g.lands[at] = { owner: i, houses: 0, mortgaged: false }; });
 const cash = g => g.seats.map(s => s.cash);
@@ -82,10 +83,26 @@ test('buying, passing go, doubles and jail', () => {
   assert.equal(g.decks.fund.at(-1), 'pass');
 });
 
+test('a turn lasts until the player passes', () => {
+  const g = game(2, { sale: 'none' }), d = [0, 1];
+  own(g, 0, 39); own(g, 1, 37);
+  G.act(g, 0, { t: 'roll' }, () => d.shift()); play(g);
+  assert.ok(G.act(g, 0, { t: 'leave' }));
+  assert.deepEqual([g.phase, g.turn], ['end', 0]);
+  assert.ok(!G.act(g, 1, { t: 'end' }));
+  assert.ok(G.act(g, 0, { t: 'mortgage', at: 39 }) && G.act(g, 0, { t: 'clear', at: 39 }));
+  assert.ok(G.act(g, 0, { t: 'trade', to: 1, give: { cash: 0, lands: [39], passes: 0 }, get: { cash: 0, lands: [37], passes: 0 } }));
+  assert.ok(G.act(g, 1, { t: 'accept' })); play(g);
+  assert.deepEqual([g.phase, g.turn, G.ownerOf(g, 37)], ['end', 0, 0], 'still the same turn after a trade');
+  assert.ok(!G.act(g, 0, { t: 'roll' }), 'no second roll');
+  assert.ok(G.act(g, 0, { t: 'end' }));
+  assert.deepEqual([g.phase, g.turn], ['roll', 1]);
+});
+
 test('what happens to unowned land', () => {
   const at = sale => { const g = game(3, { sale }); roll(g, 1, 2); return g; };
   assert.equal(at('auction').phase, 'auction');
-  let g = at('none'); assert.ok(G.act(g, 0, { t: 'leave' })); assert.deepEqual([g.turn, G.ownerOf(g, 3)], [1, null]);
+  let g = at('none'); assert.ok(G.act(g, 0, { t: 'leave' })); settle(g); assert.deepEqual([g.turn, G.ownerOf(g, 3)], [1, null]);
   g = at('choose'); assert.ok(G.act(g, 0, { t: 'leave' })); assert.equal(g.phase, 'auction');
   assert.ok(!G.act(g, 0, { t: 'bid', n: 5 }));
   assert.ok(G.act(g, 0, { t: 'bid', n: 10 }));
@@ -98,7 +115,7 @@ test('what happens to unowned land', () => {
   assert.ok(G.quiet(g));
   G.advance(g); settle(g);
   assert.deepEqual([G.ownerOf(g, 3), cash(g)[1], g.turn], [1, 1460, 1]);
-  g = at('auction'); G.advance(g); assert.deepEqual([g.turn, G.ownerOf(g, 3)], [1, null], 'no bids');
+  g = at('auction'); G.advance(g); settle(g); assert.deepEqual([g.turn, G.ownerOf(g, 3)], [1, null], 'no bids');
   g = game(2, { sale: 'none' }); g.seats[0].cash = 20; roll(g, 1, 2); assert.equal(g.turn, 1, 'nothing to offer without cash');
   g.turn = 0; g.phase = 'roll'; g.seats[0].at = 0; g.seats[0].cash = 40; own(g, 0, 39); roll(g, 1, 2); assert.equal(g.phase, 'offer', 'could mortgage');
   assert.ok(G.act(g, 0, { t: 'mortgage', at: 39 })); assert.ok(G.act(g, 0, { t: 'buy' }));
@@ -233,7 +250,7 @@ test('full games of random moves in every setting stay sound', () => {
     T.say(0, { t: 'start' });
     const g = room.game;
     assert.deepEqual([g.mode, g.sale, g.start], [mode, sale, 500]);
-    for (let s = 0; s < 4000 && g.phase !== 'over'; s++) { if (T.jobs.size && (AUTO.includes(g.phase) || !rnd(4))) T.tick(); else chaos(T, n); sound(g); }
+    for (let s = 0; s < 8000 && g.phase !== 'over'; s++) { if (T.jobs.size && (AUTO.includes(g.phase) || !rnd(4))) T.tick(); else chaos(T, n); sound(g); }
     if (g.phase === 'over') { ended++; assert.equal(G.alive(g).length, 1); }
     assert.equal('decks' in T.last(0).game, false, 'the order of the cards is secret');
   }
