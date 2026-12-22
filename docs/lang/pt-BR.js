@@ -163,18 +163,8 @@ export default {
   },
   changeLog: 'Novidades',
   changes: {
-    '2026-12-23': [
-      'O jogo agora tem sete idiomas. O botão do globo, no canto superior direito, troca entre eles.',
-      'Tabuleiro maior no computador. Os ícones dos jogadores ficam ao lado do nome do terreno e não cobrem mais casas nem torres.',
-      'Cada rua tem seu próprio preço e aluguel.',
-    ],
-    '2026-12-22': [
-      'O tabuleiro Só terrenos foi reequilibrado, com um terceiro serviço e três pontos turísticos em cada cidade.',
-      'Construa, venda e hipoteque tocando nos terrenos do tabuleiro. Segure um terreno para ver a carta.',
-      'Monte trocas tocando nos terrenos. Sua vez termina quando você toca em Passar.',
-      'Oito tabuleiros, um por cidade, cada um com seus terrenos, e uma lista dos terrenos de todos ao lado.',
-      'Primeira versão, para 2 a 6 jogadores, com leilões, trocas e bots.',
-    ],
+    '2026-12-23': ['Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
+    '2026-12-22': ['Pontos turísticos no tabuleiro Só terrenos', 'Construir, vender e hipotecar no tabuleiro', 'Trocas tocando nos terrenos', 'Oito tabuleiros, um por cidade', 'Primeira versão'],
   },
   rules: [
     ['Objetivo', 'Seja a última pessoa que não faliu.'],

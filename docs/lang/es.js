@@ -163,18 +163,8 @@ export default {
   },
   changeLog: 'Novedades',
   changes: {
-    '2026-12-23': [
-      'El juego ya está en siete idiomas. El botón del globo, arriba a la derecha, cambia de uno a otro.',
-      'Tablero más grande en el ordenador. Los iconos de los jugadores están junto al nombre del terreno y ya no tapan casas ni torres.',
-      'Cada calle tiene su propio precio y alquiler.',
-    ],
-    '2026-12-22': [
-      'El tablero Solo terrenos está reequilibrado, con un tercer servicio y tres monumentos en cada ciudad.',
-      'Construye, vende e hipoteca tocando los terrenos del tablero. Mantén pulsado un terreno para ver su carta.',
-      'Prepara tratos tocando los terrenos. Tu turno termina cuando pulsas Pasar.',
-      'Ocho tableros, uno por ciudad, cada uno con sus terrenos, y una lista de los terrenos de todos al lado.',
-      'Primera versión, para 2 a 6 jugadores, con subastas, tratos y bots.',
-    ],
+    '2026-12-23': ['Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
+    '2026-12-22': ['Monumentos en el tablero Solo terrenos', 'Construir, vender e hipotecar en el tablero', 'Tratos tocando los terrenos', 'Ocho tableros, uno por ciudad', 'Primera versión'],
   },
   rules: [
     ['Objetivo', 'Sé la última persona que no esté en bancarrota.'],

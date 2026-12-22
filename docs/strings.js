@@ -167,18 +167,8 @@ export const STRINGS = {
     },
     changeLog: 'Change log',
     changes: {
-      '2026-12-23': [
-        'The game now speaks seven languages. The globe button at the top right switches between them.',
-        'Larger board on computers. Player icons stand beside the land name and no longer cover houses or towers.',
-        'Every street has its own price and rent.',
-      ],
-      '2026-12-22': [
-        'The Land only board is rebalanced, with a third utility and three landmarks in every city.',
-        'Build, sell and mortgage by tapping lands on the board. Hold a land to see its card.',
-        'Put trades together by tapping lands. Your turn ends when you press Pass.',
-        'Eight city boards, each with its own lands, and a list of everyone’s lands beside the board.',
-        'First version, for 2 to 6 players, with auctions, trades and bots.',
-      ],
+      '2026-12-23': ['Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
+      '2026-12-22': ['Land only board with landmarks', 'Build, sell and mortgage on the board', 'Trades by tapping lands', 'Eight city boards', 'First version'],
     },
     rules: [
       ['Goal', 'Be the last player who is not bankrupt.'],

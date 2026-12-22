@@ -213,11 +213,13 @@ function howTo() {
   dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), credit(),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
-// What changed, newest day first. Only what players notice: small changes are left out or joined together.
+// What changed, newest first, on a line with a dot for each. Only what players notice: small changes are left
+// out or joined together.
 function changeLog() {
-  const day = new Intl.DateTimeFormat(language(), { dateStyle: 'long', timeZone: 'UTC' });
-  dialog(el('h2', {}, t('changeLog')), el('dl.changes', {}, Object.entries(t('changes')).map(([date, list]) => el('div', {}, el('dt', {}, day.format(new Date(date))), el('dd', {}, el('ul', {}, list.map(x => el('li', {}, x))))))),
-    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+  const day = new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeZone: 'UTC' });
+  dialog(el('h2', {}, t('changeLog')), el('ol.changes', { tabIndex: 0 }, Object.entries(t('changes')).flatMap(([date, list]) =>
+    list.map((x, i) => el('li', {}, el('time', { dateTime: date }, i ? '' : day.format(new Date(date))), el('i'), el('span', {}, x))))),
+  close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
 // ---- Identity: survives reloads, but separate tabs are separate players -----
