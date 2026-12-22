@@ -950,14 +950,20 @@ function playLands(T, g) {
   }
   for (const [P, n] of sums) bump(P, n);
 }
-// Tokens stand on the inner edge of a square, clear of its name. Players on the same square stand
-// side by side: two in a row, or three on a corner, towards the middle of the board.
+// Tokens never cover houses. On wide screens they stand in the lane inside the board, beside their square.
+// On phones the squares have no names, so they stand on the square itself, clear of its color band.
+const narrow = matchMedia('(max-width: 860px)');
 function tokenAt(at, k, n) {
-  const { x, y, side } = spot(at), corner = at % 10 === 0, wide = corner ? 3 : 2, row = Math.floor(k / wide), inRow = Math.min(wide, n - row * wide);
-  const along = (k % wide - (inRow - 1) / 2) * 3.4, inward = corner ? 3.2 - row * 3.4 : 4.9 - row * 3.4;
+  const { x, y, side } = spot(at), corner = at % 10 === 0, small = narrow.matches;
+  const wide = corner || !small || n > 4 ? 3 : 2, row = Math.floor(k / wide), rows = Math.ceil(n / wide), inRow = Math.min(wide, n - row * wide);
+  const gap = corner ? 3.4 : small ? 3.2 / (wide - 1) : inRow > 2 ? 2.3 : 4, along = (k % wide - (inRow - 1) / 2) * gap;
+  // On a corner they stand above its name.
+  if (corner) return { left: `${x + along}%`, top: `${y + row * 3.4 - (small ? (rows - 1) * 1.7 : 3.7)}%` };
+  const inward = small ? (row - (rows - 1) / 2) * 4 - 1.4 : 8.6 + row * 3.4;
   const [dx, dy] = { b: [along, -inward], t: [along, inward], l: [inward, along], r: [-inward, along] }[side];
   return { left: `${x + dx}%`, top: `${y + dy}%` };
 }
+narrow.addEventListener('change', () => { if (table && state.game) drawTokens(table, state.game); });
 function drawTokens(T, g, fresh) {
   const here = new Map();
   g.seats.forEach((s, i) => { if (!s.out) here.set(s.at, [...(here.get(s.at) ?? []), i]); });
