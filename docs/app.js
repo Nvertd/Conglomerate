@@ -608,7 +608,7 @@ const spot = at => {
 };
 
 function buildTable(g) {
-  const T = { no: g.no, step: null, people: [], squares: [], tokens: [], look: null, hover: null, mode: null, draft: null, loans: null, timers: new Set() }, squares = board(g);
+  const T = { no: g.no, step: null, people: [], squares: [], tokens: [], look: null, hover: null, mode: null, draft: null, lands: null, timers: new Set() }, squares = board(g);
   T.after = (ms, fn) => { const id = setTimeout(() => { T.timers.delete(id); if (table === T) fn(); }, ms); T.timers.add(id); };
   T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearTimeout(T.asking); };
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
@@ -699,7 +699,7 @@ function look(at, by) {
     if (mode === 'trade') return pickLand(at);
     table.look = null;
     drawInfo();
-    return act({ t: mode === 'build' ? (g.phase === 'debt' ? 'sell' : 'build') : g.lands[at].mortgaged ? 'clear' : 'mortgage', at });
+    return act({ t: mode === 'mortgage' && g.lands[at].mortgaged ? 'clear' : mode, at });
   }
   table.look = table.look?.at === at && table.look.by() === by ? null : { at, by: () => by };
   table.hover = null;
@@ -850,11 +850,12 @@ function drawDraft(T, g) {
 }
 
 // ---- Actions on your own turn ------------------------------------------------------
-// Trade, Build and Mortgage mark what can be picked in yellow. The pick itself is made on the board or
+// Trade, Build, Sell and Mortgage mark what can be picked in yellow. The pick itself is made on the board or
 // in a player's list.
 const partners = g => alive(g).filter(i => i !== table.mine);
 const canPick = {
-  build: (g, me, at) => (g.phase === 'debt' ? canSell : canBuild)(g, me, at),
+  build: (g, me, at) => g.phase !== 'debt' && canBuild(g, me, at),
+  sell: (g, me, at) => canSell(g, me, at),
   mortgage: (g, me, at) => canMortgage(g, me, at) || (g.phase !== 'debt' && canClear(g, me, at)),
   trade: (g, me, at) => { const o = ownerOf(g, at), { draft } = table; return o !== null && canTrade(g, o, at) && (!draft?.reply || o === me || o === draft.to); },
 };
@@ -865,18 +866,18 @@ function setMode(mode) {
   drawTable();
 }
 function drawActs(T, g, managing) {
-  const me = T.mine, all = allLands(g), any = mode => all.some(at => canPick[mode](g, me, at)), owing = g.phase === 'debt';
-  const open = { trade: managing && g.offers < MAX_OFFERS && partners(g).length > 0, build: managing && any('build'), mortgage: managing && any('mortgage') };
+  const me = T.mine, all = allLands(g), any = mode => all.some(at => canPick[mode](g, me, at));
+  const open = { trade: managing && g.offers < MAX_OFFERS && partners(g).length > 0, build: managing && any('build'), sell: managing && any('sell'), mortgage: managing && any('mortgage') };
   const replying = T.draft?.reply && g.phase === 'trade' && actor(g) === me && !T.missing.length;
   if (T.draft?.reply ? !replying : !open[T.mode]) T.mode = null;
   if (T.mode !== 'trade') T.draft = null;
   T.acts.hidden = !managing;
-  const button = (mode, pic, label) => el('button.btn', { type: 'button', disabled: !open[mode], ariaPressed: String(T.mode === mode), onclick: () => setMode(T.mode === mode ? null : mode) }, mark(pic), label);
-  if (managing) T.acts.replaceChildren(button('trade', 'swap', t('trade')), button('build', 'house', t(owing ? 'sell' : 'build')), button('mortgage', 'fund', t('mortgage')));
+  const button = (mode, pic, label) => el(`button.btn.${mode}`, { type: 'button', disabled: !open[mode], ariaPressed: String(T.mode === mode), onclick: () => setMode(T.mode === mode ? null : mode) }, mark(pic), label);
+  if (managing) T.acts.replaceChildren(button('trade', 'swap', t('trade')), button('build', 'house', t('build')), button('sell', 'house', t('sell')), button('mortgage', 'fund', t('mortgage')));
 }
-const modeHint = (T, g) => (T.mode ? t({ trade: 'pickTrade', build: g.phase === 'debt' ? 'pickSell' : 'pickBuild', mortgage: 'pickMortgage' }[T.mode]) : '');
+const modeHint = T => (T.mode ? t({ trade: 'pickTrade', build: 'pickBuild', sell: 'pickSell', mortgage: 'pickMortgage' }[T.mode]) : '');
 function drawStatus(T, g) {
-  const [head, small] = T.draft ? [t('trade')] : T.said ?? ['', ''], hint = modeHint(T, g) || small, sig = head + '|' + hint;
+  const [head, small] = T.draft ? [t('trade')] : T.said ?? ['', ''], hint = modeHint(T) || small, sig = head + '|' + hint;
   if (T.status.sig === sig) return;
   T.status.sig = sig;
   T.status.replaceChildren(el('b', {}, tinted(head)), hint ? el('small', {}, tinted(hint)) : '');
@@ -908,25 +909,31 @@ function pay(T, g) {
   }
   for (const [i, n] of sums) T.after(quick || n < 0 ? 0 : FLY_MS, () => { setCash(T.people[i], state.game.seats[i].cash); if (n) bump(T.people[i], n); });
 }
-// Lands that were just mortgaged or paid off: stripes sweep over the square or away from it, the bank's
-// stamp lands or lifts, and the cash crosses the table.
-function playLoans(T, g) {
-  const was = T.loans, now = T.loans = new Map(Object.entries(g.lands).map(([at, l]) => [Number(at), l]));
+// What just changed on the lands. Mortgages: stripes sweep over the square or away from it, and the bank's
+// stamp lands or lifts. Houses and towers drop in and bounce, or lift off. The cash crosses the table.
+const LAND = [{ transform: 'scale(2.6) rotate(-18deg)', opacity: 0 }, { transform: 'scale(1) rotate(-8deg)', opacity: 1, offset: .35 }, { transform: 'scale(1) rotate(-8deg)', opacity: 1, offset: .75 }, { transform: 'scale(1) rotate(-8deg)', opacity: 0 }];
+const LIFT = [{ transform: 'scale(1) rotate(-8deg)', opacity: 1 }, { transform: 'scale(1.15) rotate(0)', opacity: 1, offset: .3 }, { transform: 'scale(2.2) rotate(14deg)', opacity: 0 }];
+const DROP = [{ transform: 'translateY(-130%) scale(1.3)', opacity: 0 }, { transform: 'translateY(0) scale(1.25, .8)', opacity: 1, offset: .35 }, { transform: 'translateY(-22%) scale(.95, 1.1)', opacity: 1, offset: .5 }, { transform: 'translateY(0) scale(1.1, .92)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1, offset: .8 }, { transform: 'scale(.4)', opacity: 0 }];
+const RAISE = [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.2, .8)', opacity: 1, offset: .25 }, { transform: 'translateY(-60%) scale(.95, 1.15)', opacity: 1, offset: .6 }, { transform: 'translateY(-150%) scale(.7)', opacity: 0 }];
+function playLands(T, g) {
+  const was = T.lands, now = T.lands = new Map(Object.entries(g.lands).map(([at, l]) => [Number(at), l]));
   if (!was) return;
+  const sums = new Map(), quick = still();
   for (const [at, l] of now) {
-    const old = was.get(at);
-    if (!old || old.owner !== l.owner || old.mortgaged === l.mortgaged) continue;
-    const on = l.mortgaged, sq = board(g)[at], P = T.people[l.owner], n = on ? loanOf(sq) : -clearCost(sq), square = T.squares[at];
-    bump(P, n);
-    if (still()) continue;
-    const stamp = el('span.stamp', { ariaHidden: 'true' }, mark('fund')), shade = el('span.shade', { ariaHidden: 'true' }), play = (node, frames, ms) => node.animate(frames, { duration: ms, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'both' }).finished.finally(() => node.remove());
-    square.append(shade, stamp);
-    play(shade, on ? [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }] : [{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 0 0 100%)' }], 600);
-    play(stamp, on ? [{ transform: 'scale(2.6) rotate(-18deg)', opacity: 0 }, { transform: 'scale(1) rotate(-8deg)', opacity: 1, offset: .35 }, { transform: 'scale(1) rotate(-8deg)', opacity: 1, offset: .75 }, { transform: 'scale(1) rotate(-8deg)', opacity: 0 }]
-      : [{ transform: 'scale(1) rotate(-8deg)', opacity: 1 }, { transform: 'scale(1.15) rotate(0)', opacity: 1, offset: .3 }, { transform: 'scale(2.2) rotate(14deg)', opacity: 0 }], 900);
+    const old = was.get(at), sq = board(g)[at], square = T.squares[at], P = T.people[l.owner];
+    if (!old || old.owner !== l.owner || (old.mortgaged === l.mortgaged && old.houses === l.houses)) continue;
+    const loan = old.mortgaged !== l.mortgaged, more = l.houses - old.houses, n = loan ? (l.mortgaged ? loanOf(sq) : -clearCost(sq)) : more > 0 ? -more * sq.build : -more * sq.build / 2;
+    sums.set(P, (sums.get(P) ?? 0) + n);
+    if (quick) continue;
+    const wait = more > 0 ? FLY_MS * .85 : 0; // a house drops in once its cash has arrived
+    const show = (node, frames, ms) => { square.append(node); node.animate(frames, { duration: ms, delay: wait, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'both' }).finished.finally(() => node.remove()); };
+    if (loan) show(el('span.shade', { ariaHidden: 'true' }), l.mortgaged ? [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }] : [{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 0 0 100%)' }], 600);
+    show(el('span.stamp', { ariaHidden: 'true' }, mark(loan ? 'fund' : Math.max(l.houses, old.houses) === 5 ? 'tower' : 'house')), loan ? (l.mortgaged ? LAND : LIFT) : more > 0 ? DROP : RAISE, 900);
+    if (more > 0) square.houses.lastChild?.animate([{ transform: 'scale(0)' }, { transform: 'scale(0)', offset: .6 }, { transform: 'scale(1.7)', offset: .8 }, { transform: 'none' }], { duration: 1000, delay: wait, fill: 'backwards' });
     [...P.lands.querySelectorAll('.mini')].find(m => m.about.at === at)?.animate([{ transform: 'rotateY(90deg) scale(1.3)' }, { transform: 'none' }], { duration: 450, easing: 'ease-out' });
-    fly(el('span.bill', {}, money(Math.abs(n))), ...(on ? [middle(square), middle(P.cash)] : [middle(P.cash), middle(square)]));
+    fly(el('span.bill', {}, money(Math.abs(n))), ...(n > 0 ? [middle(square), middle(P.cash)] : [middle(P.cash), middle(square)]));
   }
+  for (const [P, n] of sums) bump(P, n);
 }
 // Tokens stand on the inner edge of a square, clear of its name. Players on the same square stand
 // side by side: two in a row, or three on a corner, towards the middle of the board.
@@ -1147,7 +1154,7 @@ function drawTable() {
   if (moved || first || T.wasMissing !== T.missing.length) drawMid(T, g, myTurn);
   drawDraft(T, g);
   drawStatus(T, g);
-  playLoans(T, g);
+  playLands(T, g);
   T.refresh?.();
   T.wasMissing = T.missing.length;
   drawInfo();

@@ -163,7 +163,7 @@ export const STRINGS = {
       ['Land', 'Buy a free land when you stop on it, or bid for it in an auction. The host chooses which. Stop on someone else\u2019s land and you pay rent.'],
       ['Areas', 'Each color is an area of the city. Own all of it to double the empty rent and to build houses, evenly across its lands. After four houses comes a tower.'],
       ['Stations and utilities', 'Stations charge more for each one you own. A utility charges 4 times the dice, or 10 times with both.'],
-      ['Build and mortgage', 'On your turn, before or after you roll, press Build or Mortgage, then tap yellow lands. Hold a land to see its card, which has the same buttons and also sells houses. Houses sell for half. Mortgaged land earns no rent, and paying it off costs 10% more.'],
+      ['Build and mortgage', 'On your turn, before or after you roll, press Build, Sell or Mortgage, then tap yellow lands. Hold a land to see its card, which has the same buttons. Houses sell for half. Mortgaged land earns no rent, and paying it off costs 10% more.'],
       ['Trade', 'On your turn, tap Trade, then the lands to swap, yours and theirs. Add cash if you like.'],
       ['Jail', 'Roll doubles, pay $50 or use a pass. After three tries you pay and move on.'],
       ['Debt', 'If you can\u2019t pay, sell, mortgage or trade. If that isn\u2019t enough you are bankrupt, and whoever you owe gets it all.'],
