@@ -161,6 +161,21 @@ export default {
       school: 'Clases nocturnas. Paga $50.', advice: 'Das una charla en el ayuntamiento. Cobra $25.', streets: 'Aceras nuevas. Paga $40 por casa y $115 por torre.', contest: 'Segundo puesto en un concurso de karaoke. Cobra $10.', inherit: 'Una tía lejana se acordó de ti. Cobra $100.',
     },
   },
+  changeLog: 'Novedades',
+  changes: {
+    '2026-12-23': [
+      'El juego ya está en siete idiomas. El botón del globo, arriba a la derecha, cambia de uno a otro.',
+      'Tablero más grande en el ordenador. Los iconos de los jugadores están junto al nombre del terreno y ya no tapan casas ni torres.',
+      'Cada calle tiene su propio precio y alquiler.',
+    ],
+    '2026-12-22': [
+      'El tablero Solo terrenos está reequilibrado, con un tercer servicio y tres monumentos en cada ciudad.',
+      'Construye, vende e hipoteca tocando los terrenos del tablero. Mantén pulsado un terreno para ver su carta.',
+      'Prepara tratos tocando los terrenos. Tu turno termina cuando pulsas Pasar.',
+      'Ocho tableros, uno por ciudad, cada uno con sus terrenos, y una lista de los terrenos de todos al lado.',
+      'Primera versión, para 2 a 6 jugadores, con subastas, tratos y bots.',
+    ],
+  },
   rules: [
     ['Objetivo', 'Sé la última persona que no esté en bancarrota.'],
     ['Tu turno', 'Toca los dados y avanza. Con dobles tiras otra vez, pero a la tercera seguida vas a la cárcel. Cobras cada vez que pasas por la Salida. Tu turno termina cuando pulsas Pasar.'],

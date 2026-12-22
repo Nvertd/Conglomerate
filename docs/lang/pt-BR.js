@@ -161,6 +161,21 @@ export default {
       school: 'Curso noturno. Pague $50.', advice: 'Você deu uma palestra na prefeitura. Receba $25.', streets: 'Calçada nova. Pague $40 por casa e $115 por torre.', contest: 'Segundo lugar no concurso de karaokê. Receba $10.', inherit: 'Uma tia distante se lembrou de você. Receba $100.',
     },
   },
+  changeLog: 'Novidades',
+  changes: {
+    '2026-12-23': [
+      'O jogo agora tem sete idiomas. O botão do globo, no canto superior direito, troca entre eles.',
+      'Tabuleiro maior no computador. Os ícones dos jogadores ficam ao lado do nome do terreno e não cobrem mais casas nem torres.',
+      'Cada rua tem seu próprio preço e aluguel.',
+    ],
+    '2026-12-22': [
+      'O tabuleiro Só terrenos foi reequilibrado, com um terceiro serviço e três pontos turísticos em cada cidade.',
+      'Construa, venda e hipoteque tocando nos terrenos do tabuleiro. Segure um terreno para ver a carta.',
+      'Monte trocas tocando nos terrenos. Sua vez termina quando você toca em Passar.',
+      'Oito tabuleiros, um por cidade, cada um com seus terrenos, e uma lista dos terrenos de todos ao lado.',
+      'Primeira versão, para 2 a 6 jogadores, com leilões, trocas e bots.',
+    ],
+  },
   rules: [
     ['Objetivo', 'Seja a última pessoa que não faliu.'],
     ['Sua vez', 'Toque nos dados e ande. Uma dupla dá outra jogada, mas a terceira seguida leva você para a cadeia. Você recebe dinheiro sempre que passa pelo Início. Sua vez acaba quando você toca em Passar.'],

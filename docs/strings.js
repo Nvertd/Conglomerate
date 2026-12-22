@@ -165,6 +165,21 @@ export const STRINGS = {
         school: 'Night classes. Pay $50.', advice: 'You give a talk at city hall. Collect $25.', streets: 'New pavement. Pay $40 for each house and $115 for each tower.', contest: 'Second place in a karaoke contest. Collect $10.', inherit: 'A distant aunt remembered you. Collect $100.',
       },
     },
+    changeLog: 'Change log',
+    changes: {
+      '2026-12-23': [
+        'The game now speaks seven languages. The globe button at the top right switches between them.',
+        'Larger board on computers. Player icons stand beside the land name and no longer cover houses or towers.',
+        'Every street has its own price and rent.',
+      ],
+      '2026-12-22': [
+        'The Land only board is rebalanced, with a third utility and three landmarks in every city.',
+        'Build, sell and mortgage by tapping lands on the board. Hold a land to see its card.',
+        'Put trades together by tapping lands. Your turn ends when you press Pass.',
+        'Eight city boards, each with its own lands, and a list of everyone’s lands beside the board.',
+        'First version, for 2 to 6 players, with auctions, trades and bots.',
+      ],
+    },
     rules: [
       ['Goal', 'Be the last player who is not bankrupt.'],
       ['Your turn', 'Tap the dice and move. Doubles give another roll, but the third in a row sends you to jail. You collect cash every time you pass Go. Your turn ends when you press Pass.'],

@@ -213,6 +213,12 @@ function howTo() {
   dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), credit(),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
+// What changed, newest day first. Only what players notice: small changes are left out or joined together.
+function changeLog() {
+  const day = new Intl.DateTimeFormat(language(), { dateStyle: 'long', timeZone: 'UTC' });
+  dialog(el('h2', {}, t('changeLog')), el('dl.changes', {}, Object.entries(t('changes')).map(([date, list]) => el('div', {}, el('dt', {}, day.format(new Date(date))), el('dd', {}, el('ul', {}, list.map(x => el('li', {}, x))))))),
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+}
 
 // ---- Identity: survives reloads, but separate tabs are separate players -----
 let mySlot = 'x';
@@ -465,7 +471,7 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, languageButton(), themeButton()), el('div.homebox.split', {},
+  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, languageButton(), themeButton()), el('button.link.muted.logbtn', { type: 'button', onclick: changeLog }, t('changeLog')), el('div.homebox.split', {},
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [1, 32, 39].map(at => landCard(BOARDS.classic[at], 'div'))), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
