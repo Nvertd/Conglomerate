@@ -218,7 +218,7 @@ function howTo() {
 // What changed, newest first, on a line with a dot for each. Only what players notice: small changes are left
 // out or joined together.
 function changeLog() {
-  const day = new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeZone: 'UTC' });
+  const day = new Intl.DateTimeFormat(language(), { year: 'numeric', month: language() === 'en' ? 'short' : 'numeric', day: 'numeric', timeZone: 'UTC' });
   dialog(el('h2', {}, t('changeLog')), el('ol.changes', { tabIndex: 0 }, Object.entries(t('changes')).flatMap(([date, list]) =>
     list.map((x, i) => el('li', {}, el('time', { dateTime: date }, i ? '' : day.format(new Date(date))), el('i'), el('span', {}, x))))),
   close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
