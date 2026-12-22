@@ -599,11 +599,13 @@ const tinted = text => {
 const colored = (node, i) => { if (i == null) node.style.removeProperty('--o'); else node.style.setProperty('--o', seatColor(i)); return node; };
 
 // Where a square sits: its row and column in an 11 by 11 grid, and its center in percent.
-// The corners are one and a half times as wide as the other squares.
+// The corners are wider than the other squares, by as much as --ring in style.css says.
+const narrow = matchMedia('(max-width: 860px)');
+const cornerSize = () => { const c = narrow.matches ? 1.5 : 1.8; return c / (9 + 2 * c) * 100; };
 const spot = at => {
   const n = at % 10, side = Math.floor(at / 10);
   const [row, col] = [[11, 11 - n], [11 - n, 1], [1, 1 + n], [1 + n, 11]][side];
-  const mid = k => (k === 1 ? .75 : k === 11 ? 11.25 : k) / 12 * 100;
+  const c = cornerSize(), mid = k => (k === 1 ? c / 2 : k === 11 ? 100 - c / 2 : c + (k - 1.5) * (100 - 2 * c) / 9);
   return { row, col, x: mid(col), y: mid(row), side: 'bltr'[side] };
 };
 
@@ -673,8 +675,9 @@ function fitNames(T) {
     const word = Math.max(...name.textContent.split(/(?<=[ -])/).map(w => pen.measureText(w.trimEnd()).width)), room = e.clientWidth - px(box.paddingLeft) - px(box.paddingRight) - 1;
     let size = /^(zh|ja)/.test(language()) ? 1 : Math.min(1, room / word);
     const apply = () => { name.style.fontSize = size < 1 ? size.toFixed(2) + 'em' : ''; };
-    const tall = () => [...e.children].reduce((n, c) => n + (getComputedStyle(c).position === 'absolute' ? 0 : c.offsetHeight), 0) > e.clientHeight - px(box.paddingTop) - px(box.paddingBottom) + 1;
-    for (apply(); size > .7 && name.offsetHeight && tall(); apply()) size -= .05;
+    const parts = [...e.children].filter(c => getComputedStyle(c).position !== 'absolute');
+    const tall = () => parts.reduce((n, c) => n + c.offsetHeight, px(box.rowGap) * (parts.length - 1)) > e.clientHeight - px(box.paddingTop) - px(box.paddingBottom) + 1;
+    for (apply(); size > .6 && name.offsetHeight && tall(); apply()) size -= .05;
   }
 }
 
@@ -950,20 +953,19 @@ function playLands(T, g) {
   }
   for (const [P, n] of sums) bump(P, n);
 }
-// Tokens never cover houses. On wide screens they stand in the lane inside the board, beside their square.
-// On phones the squares have no names, so they stand on the square itself, clear of its color band.
-const narrow = matchMedia('(max-width: 860px)');
+// Tokens never cover houses. On wide screens they stand in the strip between the houses and the name, three
+// in a row, and any more inside the board. On phones the squares have no names, so they have the whole square.
 function tokenAt(at, k, n) {
   const { x, y, side } = spot(at), corner = at % 10 === 0, small = narrow.matches;
   const wide = corner || !small || n > 4 ? 3 : 2, row = Math.floor(k / wide), rows = Math.ceil(n / wide), inRow = Math.min(wide, n - row * wide);
-  const gap = corner ? 3.4 : small ? 3.2 / (wide - 1) : inRow > 2 ? 2.3 : 4, along = (k % wide - (inRow - 1) / 2) * gap;
+  const gap = corner ? 3.4 : small ? 3.2 / (wide - 1) : inRow > 2 ? 2.2 : 3.6, along = (k % wide - (inRow - 1) / 2) * gap;
   // On a corner they stand above its name.
   if (corner) return { left: `${x + along}%`, top: `${y + row * 3.4 - (small ? (rows - 1) * 1.7 : 3.7)}%` };
-  const inward = small ? (row - (rows - 1) / 2) * 4 - 1.4 : 8.6 + row * 3.4;
+  const inward = small ? (row - (rows - 1) / 2) * 4 - 1.4 : cornerSize() / 2 + (row ? 2.1 : -3.95);
   const [dx, dy] = { b: [along, -inward], t: [along, inward], l: [inward, along], r: [-inward, along] }[side];
   return { left: `${x + dx}%`, top: `${y + dy}%` };
 }
-narrow.addEventListener('change', () => { if (table && state.game) drawTokens(table, state.game); });
+narrow.addEventListener('change', () => { if (table && state.game) { fitNames(table); drawTokens(table, state.game); } });
 function drawTokens(T, g, fresh) {
   const here = new Map();
   g.seats.forEach((s, i) => { if (!s.out) here.set(s.at, [...(here.get(s.at) ?? []), i]); });
