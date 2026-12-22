@@ -25,7 +25,7 @@ test('both boards', () => {
     assert.equal(new Set(b.filter(G.isLand).map(s => s.k)).size, b.filter(G.isLand).length);
     let last = 0;
     for (const s of b) if (s.t === 'street') {
-      assert.ok(s.price >= last, 'prices climb'); last = s.price;
+      assert.ok(s.price > last, 'prices climb, none twice'); last = s.price;
       assert.equal(s.rent.length, 6);
       assert.ok(s.rent.every((r, i) => !i || r > s.rent[i - 1]));
     }
@@ -68,13 +68,13 @@ test('buying, passing go, doubles and jail', () => {
   assert.deepEqual([g.phase, g.seats[0].at], ['offer', 3]);
   assert.ok(!G.act(g, 1, { t: 'buy' }));
   assert.ok(G.act(g, 0, { t: 'buy' })); settle(g);
-  assert.deepEqual([g.turn, cash(g)[0], G.ownerOf(g, 3)], [1, 1440, 0]);
+  assert.deepEqual([g.turn, cash(g)[0], G.ownerOf(g, 3)], [1, 1430, 0]);
   roll(g, 1, 2);
-  assert.deepEqual(cash(g), [1444, 1496]);
+  assert.deepEqual(cash(g), [1434, 1496]);
   g.seats[0].at = 38; g.turn = 0;
   roll(g, 1, 1);
   assert.equal(g.seats[0].at, 0);
-  assert.equal(cash(g)[0], 1644);
+  assert.equal(cash(g)[0], 1634);
   assert.deepEqual([g.turn, g.phase], [0, 'roll'], 'doubles roll again');
   g.seats[0].at = 8; roll(g, 1, 1); g.seats[0].at = 8; roll(g, 1, 1);
   assert.deepEqual([g.seats[0].at, g.seats[0].jail, g.turn], [10, 1, 1], 'third doubles');

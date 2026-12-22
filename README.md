@@ -7,7 +7,7 @@ Play: https://nvertd.github.io/Conglomerate/
 
 The host sets the starting balance, the cash for passing Go, what happens to unowned land (buy or
 auction, auction only, no auction) and the board. **Land only** has no chance or tax squares: their
-eight squares become extra lands, so that every area is one unbroken row. The city changes the names, not the prices.
+eight squares become four more lands, a third utility and three landmarks. The city changes the names, not the prices.
 
 ## Credit
 

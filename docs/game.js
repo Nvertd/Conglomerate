@@ -13,6 +13,8 @@ export const CITIES = ['la', 'taipei', 'saopaulo', 'tokyo', 'london', 'moscow', 
 export const COLORS = { brown: 50, sky: 50, pink: 100, orange: 100, red: 150, yellow: 150, green: 200, blue: 200 };
 export const SETS = [...Object.keys(COLORS), 'station', 'utility', 'sight'];
 // rent: alone, then with 1 to 4 houses, then with a tower.
+// No two streets cost the same. Where the original game repeats a price, one land is a step cheaper and the
+// other a step dearer, so a whole area still costs and earns what it always did.
 const street = (k, set, price, ...rent) => ({ t: 'street', k, set, price, rent, build: COLORS[set] });
 const station = k => ({ t: 'station', k, set: 'station', price: 200 });
 const utility = k => ({ t: 'utility', k, set: 'utility', price: 150 });
@@ -22,28 +24,28 @@ export const SIGHT = 5; // a landmark's rent: this, times the owner's landmarks,
 const card = deck => ({ t: 'card', k: deck }), tax = (k, n) => ({ t: 'tax', k, n });
 const CLASSIC = [
   { t: 'go', k: 'go' },
-  street('brown1', 'brown', 60, 2, 10, 30, 90, 160, 250), card('fund'),
-  street('brown3', 'brown', 60, 4, 20, 60, 180, 320, 450), tax('incomeTax', 200), station('station1'),
-  street('sky1', 'sky', 100, 6, 30, 90, 270, 400, 550), card('chance'),
-  street('sky3', 'sky', 100, 6, 30, 90, 270, 400, 550),
+  street('brown1', 'brown', 50, 2, 10, 30, 90, 160, 250), card('fund'),
+  street('brown3', 'brown', 70, 4, 20, 60, 180, 320, 450), tax('incomeTax', 200), station('station1'),
+  street('sky1', 'sky', 90, 5, 25, 85, 255, 375, 525), card('chance'),
+  street('sky3', 'sky', 110, 7, 35, 95, 285, 425, 575),
   street('sky4', 'sky', 120, 8, 40, 100, 300, 450, 600),
   { t: 'jail', k: 'jail' },
-  street('pink1', 'pink', 140, 10, 50, 150, 450, 625, 750), utility('power'),
-  street('pink2', 'pink', 140, 10, 50, 150, 450, 625, 750),
+  street('pink1', 'pink', 130, 9, 45, 140, 430, 600, 700), utility('power'),
+  street('pink2', 'pink', 150, 11, 55, 160, 470, 650, 800),
   street('pink3', 'pink', 160, 12, 60, 180, 500, 700, 900), station('station2'),
-  street('orange1', 'orange', 180, 14, 70, 200, 550, 750, 950), card('fund'),
-  street('orange3', 'orange', 180, 14, 70, 200, 550, 750, 950),
+  street('orange1', 'orange', 170, 13, 65, 190, 525, 725, 925), card('fund'),
+  street('orange3', 'orange', 190, 15, 75, 210, 575, 775, 975),
   street('orange4', 'orange', 200, 16, 80, 220, 600, 800, 1000),
   { t: 'parking', k: 'parking' },
-  street('red1', 'red', 220, 18, 90, 250, 700, 875, 1050), card('chance'),
-  street('red3', 'red', 220, 18, 90, 250, 700, 875, 1050),
+  street('red1', 'red', 210, 17, 85, 230, 675, 850, 1025), card('chance'),
+  street('red3', 'red', 230, 19, 95, 270, 725, 900, 1075),
   street('red4', 'red', 240, 20, 100, 300, 750, 925, 1100), station('station3'),
-  street('yellow1', 'yellow', 260, 22, 110, 330, 800, 975, 1150),
-  street('yellow2', 'yellow', 260, 22, 110, 330, 800, 975, 1150), utility('water'),
+  street('yellow1', 'yellow', 250, 21, 105, 315, 775, 950, 1125),
+  street('yellow2', 'yellow', 270, 23, 115, 345, 825, 1000, 1175), utility('water'),
   street('yellow3', 'yellow', 280, 24, 120, 360, 850, 1025, 1200),
   { t: 'arrest', k: 'arrest' },
-  street('green1', 'green', 300, 26, 130, 390, 900, 1100, 1275),
-  street('green2', 'green', 300, 26, 130, 390, 900, 1100, 1275), card('fund'),
+  street('green1', 'green', 290, 25, 125, 375, 875, 1075, 1250),
+  street('green2', 'green', 310, 27, 135, 405, 925, 1125, 1300), card('fund'),
   street('green3', 'green', 320, 28, 150, 450, 1000, 1200, 1400), station('station4'), card('chance'),
   street('blue1', 'blue', 350, 35, 175, 500, 1100, 1300, 1500), tax('luxuryTax', 100),
   street('blue2', 'blue', 400, 50, 200, 600, 1400, 1700, 2000),
@@ -51,7 +53,7 @@ const CLASSIC = [
 // Without chance and tax there are eight empty squares. Four join the cheap and middle areas beside them.
 // The dear areas stay small, or nobody could finish them, so the rest are a third utility and three landmarks.
 const EXTRA = {
-  2: street('brown2', 'brown', 60, 4, 20, 60, 180, 320, 450), 4: sight('sight1'),
+  2: street('brown2', 'brown', 60, 3, 15, 45, 135, 240, 350), 4: sight('sight1'),
   7: street('sky2', 'sky', 100, 6, 30, 90, 270, 400, 550),
   17: street('orange2', 'orange', 180, 14, 70, 200, 550, 750, 950),
   22: street('red2', 'red', 220, 18, 90, 250, 700, 875, 1050),
