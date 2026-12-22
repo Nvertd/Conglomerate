@@ -2,7 +2,7 @@ import { BOARDS, CARDS, SETS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLA
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, money, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
-import { TRAITS, TOP, levelOf } from './traits.js';
+import { TRAITS, LEVELS, TOP, levelOf } from './traits.js';
 import { ICONS } from './icons.js';
 import { GAMES_URL, REPORT_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, ROLL_MS, FLY_MS, CARD_MS, walkMs } from './room.js';
@@ -318,6 +318,7 @@ function onMessage(msg) {
   if (msg.t === 'avatars') avatars = msg.avatars;
   if (msg.t === 'state') {
     if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
+    keepWanted(msg);
     state = msg;
     store.set('lastAt' + mySlot, Date.now());
   }
@@ -510,25 +511,49 @@ function rulesPicker(host) {
 }
 
 // How well the bots play. The host drags; the others only see the level. Levels are presets of the
-// traits under Advanced, and a trait moved by hand makes the level custom.
-let advanced = false, lastLevel = 3;
+// traits under Advanced, and a trait moved by hand makes the level custom. Everything follows the
+// handle while it moves. The room is not redrawn under a finger, and wanted holds the traits chosen
+// here until the server has them, so an older answer cannot move a slider back.
+let advanced = false, lastLevel = 3, dragging = false, wanted = null, wantedAt = 0;
+const sameTraits = (a, b) => TRAITS.every(k => a[k] === b[k]);
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => {
+  if (dragging) setTimeout(() => { dragging = false; if (state) render(); });
+});
+function keepWanted(msg) {
+  if (!wanted) return;
+  if (sameTraits(wanted, msg.traits) || Date.now() - wantedAt > 3000) wanted = null; else msg.traits = { ...wanted };
+}
 function levelPicker(host) {
-  const { traits } = state, level = levelOf(traits), name = l => (l ? t('levelOf', { n: l }) : t('custom'));
-  if (level) lastLevel = level;
-  if (!host) return el('.first-shown', {}, el('span.muted', {}, t('botLevel')), el('span.choice', {}, name(level)));
-  const shown = el('b', {}, name(level)), send = () => net.send({ t: 'level', level: Number(range.value) });
-  const ticks = el('.ticks', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i')));
-  const fill = l => { ticks.style.setProperty('--at', (l - 1) * 25 + '%'); [...ticks.children].forEach((x, i) => x.classList.toggle('on', i < l)); };
-  fill(lastLevel);
-  const range = el('input.notches', { type: 'range', min: 1, max: 5, step: 1, value: lastLevel, ariaLabel: t('botLevel'), oninput: () => { shown.textContent = name(range.value); fill(range.value); }, onchange: send, onclick: () => { if (!level) send(); } });
-  const more = el('details.advanced', { open: advanced, ontoggle: () => { advanced = more.open; } }, el('summary', {}, t('advanced')), el('.traits', {}, TRAITS.map(key => {
-    const value = el('b', {}, String(traits[key]));
-    const bar = el('input.trait', { type: 'range', min: 0, max: TOP, step: 1, value: traits[key], ariaLabel: t('traits')[key], oninput: () => { value.textContent = bar.value; fillBar(); }, onchange: () => net.send({ t: 'trait', key, n: Number(bar.value) }) });
-    const fillBar = () => bar.style.setProperty('--at', bar.value / TOP * 100 + '%');
-    fillBar();
-    return el('label', {}, el('span.levelhead', {}, t('traits')[key], value), bar, el('small.muted', {}, t('traitHints')[key]));
-  })));
-  return el('.first-pick', {}, el('p.muted.levelhead', {}, t('botLevel'), shown), el('.slider' + (level ? '' : '.custom'), {}, ticks, range), more);
+  const name = l => (l ? t('levelOf', { n: l }) : t('custom'));
+  lastLevel = levelOf(state.traits) ?? lastLevel;
+  if (!host) return el('.first-shown', {}, el('span.muted', {}, t('botLevel')), el('span.choice', {}, name(levelOf(state.traits))));
+  const range = props => el('input.range', { type: 'range', step: 1, onpointerdown: () => { dragging = true; }, ...props });
+  const choose = (traits, msg) => {
+    if (sameTraits(traits, state.traits)) return;
+    state.traits = wanted = { ...traits };
+    wantedAt = Date.now();
+    net.send(msg);
+    paint();
+  };
+  const pickLevel = () => choose(LEVELS[main.value], { t: 'level', level: Number(main.value) });
+  const shown = el('b'), main = range({ min: 1, max: 5, value: lastLevel, ariaLabel: t('botLevel'), oninput: pickLevel, onclick: pickLevel }); // a click on the same level brings its preset back
+  const rows = TRAITS.map(key => {
+    const value = el('b'), bar = range({ min: 0, max: TOP, value: state.traits[key], ariaLabel: t('traits')[key], oninput: () => choose({ ...state.traits, [key]: Number(bar.value) }, { t: 'trait', key, n: Number(bar.value) }) });
+    return { key, value, bar };
+  });
+  const paint = () => {
+    const level = levelOf(state.traits);
+    lastLevel = level ?? lastLevel;
+    shown.textContent = name(level);
+    main.value = lastLevel;
+    main.classList.toggle('custom', !level);
+    main.style.setProperty('--at', (lastLevel - 1) / 4);
+    for (const { key, value, bar } of rows) { bar.value = value.textContent = state.traits[key]; bar.style.setProperty('--at', state.traits[key] / TOP); }
+  };
+  paint();
+  const more = el('details.advanced', { open: advanced, ontoggle: () => { advanced = more.open; } }, el('summary', {}, t('advanced')),
+    el('.traits', {}, rows.map(({ key, value, bar }) => el('label', {}, el('span.levelhead', {}, t('traits')[key], value), bar, el('small.muted', {}, t('traitHints')[key])))));
+  return el('.first-pick', {}, el('p.muted.levelhead', {}, t('botLevel'), shown), main, el('.notches', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i'))), more);
 }
 
 function lobby() {
@@ -999,8 +1024,11 @@ function drawResult(T, g, over) {
 }
 
 function render() {
-  if (state.game?.seats.some(s => s.id === state.you)) drawTable();
-  else lobby();
+  if (state.game?.seats.some(s => s.id === state.you)) return drawTable();
+  if (dragging) return; // drawn once the slider is let go
+  const at = document.activeElement?.matches?.('.range') && document.activeElement.ariaLabel;
+  lobby();
+  if (at) [...document.querySelectorAll('.range')].find(x => x.ariaLabel === at)?.focus({ preventScroll: true }); // arrow keys keep working
 }
 
 // Reloading mid-game drops you straight back into your seat.

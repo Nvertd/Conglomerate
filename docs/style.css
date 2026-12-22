@@ -95,28 +95,20 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .isbot .cut { fill: none; stroke: #fffc; stroke-width: 2; stroke-linecap: round; }
 .levelhead { display: flex; justify-content: space-between; }
 .levelhead b { color: var(--ink); }
-/* Difficulty: five notches on one line. */
-.slider { position: relative; height: 40px; }
-.ticks { position: absolute; inset: 0 11px; display: flex; align-items: center; justify-content: space-between; }
-.ticks::before { content: ''; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--at), var(--line) 0); }
-.ticks i { position: relative; width: 10px; height: 10px; margin: 0 -5px; border-radius: 50%; background: var(--line); }
-.ticks .on { background: var(--accent); }
-.notches { position: relative; width: 100%; height: 100%; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
-.notches::-webkit-slider-runnable-track { height: 22px; background: none; }
-.notches::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--solid); }
-.notches::-moz-range-track { background: none; }
-.notches::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--solid); }
-.custom .notches, .custom .ticks { opacity: .45; }
+/* Sliders, as in Trip-O: colored up to the handle. */
+.range { appearance: none; -webkit-appearance: none; width: 100%; height: 24px; margin: 0; background: none; border-radius: 6px; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) calc(9px + var(--at) * (100% - 18px)), var(--line) 0); }
+.range::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) calc(9px + var(--at) * (100% - 18px)), var(--line) 0); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; margin-top: -6px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--solid); box-shadow: 0 1px 4px #0006; }
+.range::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--solid); box-shadow: 0 1px 4px #0006; }
+.range.custom { opacity: .5; }
+.notches { display: flex; justify-content: space-between; padding: 0 8px; margin-top: -8px; }
+.notches i { width: 2px; height: 6px; border-radius: 1px; background: var(--muted); }
 .advanced summary { color: var(--muted); font-size: .9375rem; }
 .traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 20px; padding: 4px 0 6px; }
 .half { display: grid; align-content: start; gap: 18px; min-width: 0; }
 .traits label { display: grid; align-content: start; font-weight: 600; font-size: .9375rem; }
 .traits small { font-size: .8125rem; font-weight: 500; line-height: 1.25; }
-.trait { width: 100%; height: 28px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
-.trait::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--at), var(--line) 0); }
-.trait::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--solid); }
-.trait::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--at), var(--line) 0); }
-.trait::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--solid); }
 .act { flex: none; width: 40px; height: 44px; margin-left: auto; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
 .act:hover { color: var(--ink); }
 .act svg { width: 17px; height: 17px; }
