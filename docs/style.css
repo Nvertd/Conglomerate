@@ -194,6 +194,9 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 @keyframes ready { 0%, 100% { outline-color: var(--pick); } 50% { outline-color: color-mix(in srgb, var(--pick) 55%, var(--bg)); } }
 .card.pick, .dicebtn.pick { outline: 2.5px solid var(--pick); outline-offset: 1px; animation: ready 1.8s ease-in-out infinite; cursor: pointer; }
 .sq.pick { outline: none; cursor: pointer; }
+.sq.chosen.pick::before { content: ""; position: absolute; inset: 0; z-index: 1; border: 4px solid var(--pick); background: color-mix(in srgb, var(--pick) 25%, transparent); animation: none !important; }
+.sq .shade { position: absolute; inset: 0; z-index: 1; background: repeating-linear-gradient(135deg, #b4552dcc 0 5px, transparent 5px 10px); }
+.sq .stamp { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: var(--ink); } .sq .stamp .mark.mark { width: 55%; height: 55%; opacity: 1; order: 0; }
 .sq.pick::before { content: ""; position: absolute; inset: 0; z-index: 1; border: 2.5px solid var(--pick); animation: glow 1.8s ease-in-out infinite; }
 @keyframes glow { 50% { opacity: .55; } }
 @media (hover: hover) { .card.pick:hover, .dicebtn.pick:hover { transform: translateY(-3px); } }
@@ -272,6 +275,12 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .payline b { font-size: 1.625rem; font-weight: 800; }
 .payline .avatar { --s: 44px; }
 .payline .mark { color: var(--muted); }
+.draft:empty, .drafting > .dicebtn, .drafting > .prompt, .drafting > .acts { display: none; }
+.draft { display: grid; justify-items: center; gap: 12px; width: min(100%, 400px); } .draft .offerbox { width: 100%; } .draft .row { justify-content: center; }
+.draft .tradeside { min-height: 108px; } .draft .chip .x { margin-left: auto; padding-left: 4px; color: var(--muted); }
+.draft .amount { gap: 4px; width: 100%; } .draft .amount .btn, .draft .amount .field { min-height: 34px; height: 34px; } .draft .amount .btn { width: 32px; background: var(--raise); } .draft .amount .field { width: 100%; font-size: .9375rem; }
+.adders { display: flex; flex-wrap: wrap; gap: 6px; } .add { min-height: 28px; padding: 0 9px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: .8125rem; font-weight: 700; } .add .mark { width: 15px; height: 15px; vertical-align: -3px; } .add:hover { color: var(--ink); }
+.nobody .avatar { background: none; border: 2px dashed var(--line); } .nobody .wperson { align-items: start; text-align: left; font-size: .875rem; line-height: 1.25; }
 .offerbox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 14px; max-width: 100%; max-height: 46cqh; overflow: auto; }
 .tradeside { display: grid; align-content: start; justify-items: start; gap: 6px; min-width: 0; }
 .tradeside .avatar { --s: 26px; }
@@ -299,6 +308,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .tags .mark { display: block; width: 18px; height: 18px; }
 .cash { margin-left: auto; font-size: 1.25rem; font-weight: 800; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
 .name, .tint, .tradeside .pname { color: color-mix(in srgb, var(--o, var(--ink)) var(--tint), var(--ink)); }
+.person.chosen { box-shadow: 0 0 0 2.5px var(--pick); background: color-mix(in srgb, var(--pick) 14%, var(--surface)); }
 .person.pick { cursor: pointer; box-shadow: 0 0 0 2.5px var(--pick); } .person.pick * { cursor: pointer; }
 .lands { --h: 16px; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; align-items: start; }
 .self .lands { --h: 20px; }
@@ -338,10 +348,14 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .ownedby { display: flex; align-items: center; gap: 5px; }
 .ownedby .avatar { --s: 20px; }
 .warn { padding: 0 7px; color: var(--error); font-weight: 700; }
-.deals { display: grid; gap: 6px; }
-.deals .btn { display: flex; align-items: center; min-height: 40px; padding: 0 12px; background: var(--raise); }
-.deals .btn.primary { background: var(--solid); }
-.deals small { margin-left: auto; }
+.deals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.deals .btn { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 5px; min-height: 44px; padding: 4px 6px; background: var(--raise); font-size: .875rem; line-height: 1.2; }
+.deals .btn .mark { margin: 0; width: 16px; height: 16px; } .deals .btn small { grid-column: 1 / -1; margin: 0; }
+.deals > .mortgage, .deals > .clear, .deals > small { grid-column: 1 / -1; }
+.deals > small { text-align: center; }
+/* Rust takes a loan, teal pays it back. */
+.deals > .mortgage { background: #b4552d; color: #fff; box-shadow: none; } .deals > .clear { background: #1f7d86; color: #fff; box-shadow: none; }
+.hicons { display: inline-flex; gap: 1px; vertical-align: -3px; } .hicons .mark { width: 16px; height: 16px; }
 
 /* ---- Windows with lands ---- */
 dialog.wide { width: min(540px, calc(100vw - 24px)); }
@@ -357,17 +371,10 @@ dialog.wide { width: min(540px, calc(100vw - 24px)); }
 .landrow:hover { background: var(--raise); }
 .landrow .chip { background: none; padding: 0; min-height: 0; } .landrow .chip i { display: none; } .landrow .chip > span { min-width: 0; }
 .landrow.none { color: var(--muted); opacity: .5; } .landrow.none .chip { font-weight: 500; }
-.tradecols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.tradecol { display: grid; align-content: start; gap: 7px; }
-.tradecol > p { display: flex; justify-content: space-between; align-items: baseline; }
-.tradecol .chip { min-height: 40px; box-shadow: inset 0 0 0 2px var(--pick); }
-.tradecol .chip[aria-pressed="true"] { background: color-mix(in srgb, var(--pick) 32%, var(--raise)); }
-.tradecol .chip[aria-pressed="true"]::after { content: "\2713"; margin-left: auto; }
 .amount { display: flex; gap: 6px; }
 .amount .field { min-width: 0; padding: 0 6px; text-align: center; font-weight: 800; appearance: textfield; -moz-appearance: textfield; }
 .amount .field::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .amount .btn { flex: none; width: 44px; padding: 0; font-size: 1.25rem; }
-.tradecol .amount .btn { width: 38px; background: var(--raise); }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .segment.cities { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .segment.even { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -446,6 +453,7 @@ dialog dt { font-weight: 800; }
   .die { --d: 46px; }
   .prompt { gap: 8px; }
   .acts { gap: 6px; flex-wrap: nowrap; } .acts .btn { display: grid; justify-items: center; gap: 1px; min-width: 64px; min-height: 42px; padding: 3px 5px; font-size: .75rem; line-height: 1.15; } .acts .mark { width: 17px; height: 17px; margin: 0; }
+  .drafting .status b { display: none; } .draft { gap: 8px; } .draft .offerbox { gap: 6px; padding: 8px; max-height: 45cqh; } .draft .tradeside { min-height: 96px; } .draft .amount .btn { width: 26px; font-size: 1rem; } .draft .amount .field { padding: 0 2px; font-size: .8125rem; } .draft .row .btn { min-height: 40px; }
   .p-offer .prompt { grid-auto-flow: column; align-items: center; }
   .prompt .btn { min-height: 40px; padding: 0 12px; font-size: .9375rem; }
   .prompt .card { width: 124px; height: 112px; }
@@ -477,7 +485,6 @@ dialog dt { font-weight: 800; }
   .idline { gap: 5px; min-height: 28px; }
   .lands { --h: 12px; gap: 3px; } .self .lands { --h: 18px; gap: 5px; } .group { gap: 1.5px; } .mini { border-radius: 3px; }
   dialog { padding: 20px; }
-  .tradecols { gap: 10px; } .tradecol .chip { font-size: .8125rem; }
   .segment.cities button, .segment.even button { font-size: .875rem; padding: 0 4px; }
   .qr { width: 124px; }
   .share { gap: 8px; }
