@@ -68,7 +68,7 @@ const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { 
 const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.500z"/>';
 
 
-const mark = key => { const e = el('span.mark', { ariaHidden: 'true' }); e.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[key]}</svg>`; return e; };
+const mark = key => { const e = el(`span.mark.m-${key}`, { ariaHidden: 'true' }); e.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[key]}</svg>`; return e; };
 // Areas and lands are named after the city in play: the area first, then its lands along the board.
 const names = city => t('boards')[city ?? state?.game?.city ?? 'taipei'];
 const placeName = (key, city) => { const [, set, n] = key.match(/^(\D+)(\d)$/) ?? []; return set ? names(city)[set][n] : t('places')[key]; };
@@ -693,7 +693,14 @@ function deals(at) {
 // Details show on hover with a mouse, and after a tap everywhere. A tap keeps them open.
 // by is the node that they must not cover.
 function look(at, by) {
-  if (table.draft && canPick.trade(state.game, table.mine, at)) return pickLand(at);
+  const g = state.game, { mode, mine } = table;
+  // While choosing, a tap on a yellow land acts at once. Holding it shows the card instead.
+  if (mode && !table.missing.length && canPick[mode](g, mine, at)) {
+    if (mode === 'trade') return pickLand(at);
+    table.look = null;
+    drawInfo();
+    return act({ t: mode === 'build' ? (g.phase === 'debt' ? 'sell' : 'build') : g.lands[at].mortgaged ? 'clear' : 'mortgage', at });
+  }
   table.look = table.look?.at === at && table.look.by() === by ? null : { at, by: () => by };
   table.hover = null;
   drawInfo();
@@ -709,6 +716,27 @@ document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' &&
 document.documentElement.addEventListener('pointerleave', () => hover(null));
 document.addEventListener('focusin', e => { if (e.target.matches?.(':focus-visible') && !table?.info.contains(e.target)) hover(aboutAt(e)); });
 document.addEventListener('focusout', () => hover(null));
+// Holding a land shows its card, whatever a tap would do. The tap that ends the hold does nothing.
+const HOLD_MS = 400;
+let holding = null, held = false;
+const letGo = () => { clearTimeout(holding?.timer); holding = null; };
+document.addEventListener('pointerdown', e => {
+  letGo();
+  held = false;
+  const about = table && !table.info.contains(e.target) && !e.button && aboutAt(e);
+  if (!about) return;
+  holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+    if (!table || !about.by().isConnected) return;
+    held = true;
+    table.look = { at: about.at, by: about.by };
+    table.hover = null;
+    drawInfo();
+  }, HOLD_MS) };
+});
+document.addEventListener('pointermove', e => { if (holding && Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > 10) letGo(); });
+for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, letGo);
+document.addEventListener('click', e => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('contextmenu', e => { if (table && aboutAt(e)) e.preventDefault(); }); // a long press on a phone
 // A tap anywhere else, or Escape, closes it.
 const unlook = () => { if (table?.look) { table.look = null; drawInfo(); } };
 document.addEventListener('click', e => { if (e.target.isConnected && !aboutAt(e) && !table?.info.contains(e.target)) unlook(); });
@@ -820,7 +848,7 @@ function drawDraft(T, g) {
 // in a player's list.
 const partners = g => alive(g).filter(i => i !== table.mine);
 const canPick = {
-  build: (g, me, at) => (g.phase !== 'debt' && canBuild(g, me, at)) || canSell(g, me, at),
+  build: (g, me, at) => (g.phase === 'debt' ? canSell : canBuild)(g, me, at),
   mortgage: (g, me, at) => canMortgage(g, me, at) || (g.phase !== 'debt' && canClear(g, me, at)),
   trade: (g, me, at) => { const o = ownerOf(g, at), { draft } = table; return o !== null && canTrade(g, o, at) && (!draft?.reply || o === me || o === draft.to); },
 };
@@ -1021,7 +1049,7 @@ function drawMid(T, g, myTurn) {
       say(t('offerTo', { from: seatName(from), to: seatName(to) }), mine ? '' : t('waitAnswer', { name: seatName(to) }));
       const box = el('.offerbox', {}, tradeSide(from, give), tradeSide(to, get));
       if (g.clock) ring(box, g.clock.left, g.clock.ms);
-      show = [box, mine ? el('.row', {}, button(t('accept'), () => act({ t: 'accept' }), '.pass'), g.trade.replies < MAX_OFFERS ? button(t('change'), () => openDraft({ to: from, give: get, get: give })) : '', button(t('decline'), () => act({ t: 'decline' })))
+      show = [box, mine ? el('.row.answers', {}, button(t('accept'), () => act({ t: 'accept' }), '.pass', 'check'), g.trade.replies < MAX_OFFERS ? button(t('change'), () => openDraft({ to: from, give: get, get: give }), '.counter', 'swap') : '', button(t('decline'), () => act({ t: 'decline' }), '.danger', 'cross'))
         : from === me ? button(t('takeBack'), () => act({ t: 'decline' })) : ''];
       break;
     }
