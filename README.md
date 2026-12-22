@@ -26,7 +26,8 @@ Durable Object per room rolls the dice and checks every move.
 | `docs/room.js` | The referee: players, turns, timing |
 | `docs/net.js` | Connection to the server |
 | `docs/app.js`, `docs/style.css`, `docs/icons.js` | Interface and drawings |
-| `docs/strings.js` | All text, with the names of the areas and lands of all eight cities |
+| `docs/strings.js` | English text and the choice of language |
+| `docs/lang/` | The other languages, one file each, loaded when needed |
 | `docs/traits.js` | What makes a bot good or bad, and the five levels |
 | `worker/bot.js` | How the bots choose their moves |
 | `worker/index.js` | Cloudflare wrapper around `room.js` |

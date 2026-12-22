@@ -1,6 +1,6 @@
-// All text lives here, one block per language. To add a language, copy the `en`
-// block, translate the values (the names of areas and lands too), and list it in LANGUAGES and
-// matchLanguage below. The language button appears by itself once there is more than one.
+// The English text, and the choice of language. The other languages are in lang/, one file each, and
+// are loaded when needed. To add one, copy the `en` block to lang/, translate the values (the names of
+// areas and lands too), and list it in LANGUAGES below and in stamp.js.
 export const STRINGS = {
   en: {
     sep: ', ', money: '${n}', title: 'Conglomerate', tagline: 'Buy a whole city, one street at a time.', madeBy: 'Economy inspired by Monopoly, from Lizzie Magie\u2019s The Landlord\u2019s Game.\nmade by {maker} with {claude}',
@@ -179,22 +179,26 @@ export const STRINGS = {
     ],
   },
 };
-export const LANGUAGES = { en: 'English' };
+// One official language for each of the eight cities.
+export const LANGUAGES = { en: 'English', 'zh-Hant': '繁體中文', ja: '日本語', 'pt-BR': 'Português', ru: 'Русский', es: 'Español', hi: 'हिन्दी' };
 const KEY = 'conglomerate:lang';
 // Which of our languages suits a browser language such as en-GB.
-export const matchLanguage = tag => (/^en\b/i.test(tag) ? 'en' : null);
+export const matchLanguage = tag => Object.keys(LANGUAGES).find(l => l.split('-')[0] === tag.toLowerCase().split('-')[0]) ?? null;
+export const loadLanguage = async tag => { STRINGS[tag] ??= (await import(`./lang/${tag}.js`)).default; };
 let current = 'en';
 export const language = () => current;
-export function setLanguage(tag, keep = true) {
-  if (!Object.hasOwn(STRINGS, tag)) return;
+// Returns false, and changes nothing, when the language can't be loaded.
+export async function setLanguage(tag, keep = true) {
+  try { await loadLanguage(tag); } catch { return false; }
   current = tag;
   if (globalThis.document) document.documentElement.lang = tag;
   if (keep) try { localStorage.setItem(KEY, tag); } catch {}
+  return true;
 }
 let saved;
 try { saved = globalThis.localStorage?.getItem(KEY); } catch {}
 // The player's own choice first, then the device's languages in order.
-setLanguage(Object.hasOwn(STRINGS, saved ?? '') ? saved : (globalThis.navigator?.languages ?? []).map(matchLanguage).find(Boolean) ?? 'en', false);
+await setLanguage(Object.hasOwn(LANGUAGES, saved ?? '') ? saved : (globalThis.navigator?.languages ?? []).map(matchLanguage).find(Boolean) ?? 'en', false);
 
 export const t = (key, vars = {}) => {
   const s = STRINGS[current][key] ?? STRINGS.en[key] ?? key;

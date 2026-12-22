@@ -94,9 +94,9 @@ function languageButton() {
   const escape = e => { if (e.key === 'Escape') { close(); b.focus(); } };
   const b = el('button.link.iconbtn', { type: 'button', title: t('language'), ariaLabel: t('language'), ariaHasPopup: 'true', ariaExpanded: 'false', onclick: () => {
     if (box.querySelector('.menu')) return close();
-    box.append(el('.menu', {}, Object.entries(LANGUAGES).map(([tag, name]) => el('button', { type: 'button', lang: tag, ariaPressed: String(tag === language()), onclick: () => {
+    box.append(el('.menu', {}, Object.entries(LANGUAGES).map(([tag, name]) => el('button', { type: 'button', lang: tag, ariaPressed: String(tag === language()), onclick: async () => {
       close();
-      setLanguage(tag);
+      if (!await setLanguage(tag)) return;
       if (state) {
         table?.stop();
         table = null;
@@ -660,7 +660,22 @@ function buildTable(g) {
       tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), languageButton(), themeButton()),
     el('.table', {}, T.board, el('.side.of' + n, {}, [...T.people].sort((a, b) => a.order - b.order).map(P => P.root))), T.info);
   screen(T.view);
+  fitNames(T);
   return T;
+}
+// Long names get smaller letters, so that no word breaks and nothing leaves its square. Squares and letters
+// grow together, so once is enough.
+function fitNames(T) {
+  const pen = document.createElement('canvas').getContext('2d');
+  for (const e of T.squares) {
+    const name = e.querySelector('.nm'), s = getComputedStyle(name), box = getComputedStyle(e), px = parseFloat;
+    pen.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    const word = Math.max(...name.textContent.split(/(?<=[ -])/).map(w => pen.measureText(w.trimEnd()).width)), room = e.clientWidth - px(box.paddingLeft) - px(box.paddingRight) - 1;
+    let size = /^(zh|ja)/.test(language()) ? 1 : Math.min(1, room / word);
+    const apply = () => { name.style.fontSize = size < 1 ? size.toFixed(2) + 'em' : ''; };
+    const tall = () => [...e.children].reduce((n, c) => n + (getComputedStyle(c).position === 'absolute' ? 0 : c.offsetHeight), 0) > e.clientHeight - px(box.paddingTop) - px(box.paddingBottom) + 1;
+    for (apply(); size > .7 && name.offsetHeight && tall(); apply()) size -= .05;
+  }
 }
 
 // ---- Land cards --------------------------------------------------------------

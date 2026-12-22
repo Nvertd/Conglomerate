@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as G from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
 import { FIRST, SECOND, randomName } from '../docs/names.js';
-import { STRINGS, LANGUAGES, matchLanguage } from '../docs/strings.js';
+import { STRINGS, LANGUAGES, matchLanguage, loadLanguage } from '../docs/strings.js';
 import { LEVELS, TRAITS, levelOf } from '../docs/traits.js';
 import { think, newMind, STYLES } from '../worker/bot.js';
 import { stamped } from '../stamp.js';
@@ -365,10 +365,11 @@ test('names', () => {
   for (const a of FIRST) for (const b of SECOND) assert.equal(cleanName(a + b), a + b);
   assert.match(randomName(), /^[A-Za-z]{4,12}$/);
 });
-test('every language has every text, with the same blanks', () => {
+test('every language has every text, with the same blanks', async () => {
+  await Promise.all(Object.keys(LANGUAGES).map(loadLanguage));
   const flat = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? flat(v, at + k + '.') : [[at + k, v]]));
   const blanks = v => (v.match(/\{\w+\}/g) ?? []).sort().join();
-  assert.deepEqual(Object.keys(STRINGS), Object.keys(LANGUAGES));
+  assert.deepEqual(Object.keys(STRINGS).sort(), Object.keys(LANGUAGES).sort());
   for (const tag of Object.keys(LANGUAGES)) {
     const mine = new Map(flat(STRINGS[tag])), en = flat(STRINGS.en);
     assert.deepEqual([...mine.keys()].sort(), en.map(([k]) => k).sort(), tag);
@@ -391,7 +392,7 @@ test('every language has every text, with the same blanks', () => {
   // Every text the page asks for exists.
   const app = readFileSync(new URL('../docs/app.js', import.meta.url), 'utf8');
   for (const [, k] of app.matchAll(/\bt\('(\w+)'/g)) assert.ok(k.endsWith('_') || k in STRINGS.en, k);
-  assert.equal(matchLanguage('fr'), null);
+  assert.deepEqual(['fr', 'zh-TW', 'pt-PT', 'EN-gb', 'hi-IN'].map(matchLanguage), [null, 'zh-Hant', 'pt-BR', 'en', 'hi']);
 });
 test('the page carries the current build tag', () => {
   assert.equal(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), stamped(), 'run npm run stamp');
