@@ -295,9 +295,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .chip .mark { width: 16px; height: 16px; }
 
 /* ---- Players ---- */
-.side { display: grid; gap: 10px; align-content: center; }
-.side.of4, .side.of5, .side.of6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.side.of5 .self { grid-column: 1 / -1; }
+.side { display: grid; gap: 10px; align-content: center; min-width: 0; container-type: inline-size; }
 .person { position: relative; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--surface); display: grid; align-content: start; gap: 9px; transition: background .25s, box-shadow .25s, opacity .3s; }
 /* Whose turn it is: one box around the whole player. */
 .person.turn { box-shadow: 0 0 0 2.5px var(--turn); background: color-mix(in srgb, var(--turn) 12%, var(--surface)); }
@@ -428,6 +426,7 @@ dialog dt { font-weight: 800; }
 /* ---- Wide screens: the home page in two halves ---- */
 .setup { display: grid; gap: 28px; }
 @media (min-width: 861px) {
+  .side.of5 .lands, .side.of6 .lands { --h: 13px; }
   .homebox.split { width: min(100%, 980px); grid-template-columns: minmax(0, 1fr) 380px; align-items: center; gap: 80px; }
   .split .brand { gap: 14px; }
   .split .fan .title { font-size: .9375rem; }
@@ -438,6 +437,13 @@ dialog dt { font-weight: 800; }
 }
 
 /* ---- Phones and narrow windows ---- */
+/* One player per row on wide screens. With room to spare, their lands stand beside the name. */
+@media (min-width: 861px) { @container (min-width: 430px) {
+  .side .person { grid-template-columns: 208px minmax(0, 1fr); align-items: center; gap: 14px; }
+  .side .idline { flex-wrap: wrap; gap: 4px 6px; }
+  .side .cash { flex-basis: 100%; margin-left: 45px; }
+  .side .self .lands { --h: 18px; } .side.of5 .lands, .side.of6 .lands { --h: 14px !important; }
+} }
 @media (max-width: 860px) {
   .top { padding: 0 6px; gap: 0; }  .cityname { padding-left: 6px; font-size: 1rem; }
   .tool .word { display: none; }
