@@ -6,7 +6,7 @@ import { randomName } from './names.js';
 // How long each step stays on screen.
 export const ROLL_MS = 700, HOP_MS = 150, FLY_MS = 480, GAP_MS = 200;
 export const PAY_MS = 1000, OUT_MS = 2200, CARD_MS = 3000, TRADED_MS = 1400;
-export const BID_MS = 9000, RAISE_MS = 6000, SOLD_MS = 700, OFFER_MS = 60000; // the first bid, each raise, nobody left to raise, answering a trade
+export const BID_MS = 5000, SOLD_MS = 700, OFFER_MS = 60000; // an auction, again from the start with each bid; nobody left to raise; answering a trade
 // A walk takes one hop per square, but never drags on.
 export const walkMs = now => (now.t === 'arrest' ? 900 : Math.min(Math.abs(now.n) * HOP_MS, 2400) + 250);
 const rnd = n => { // 0 to n - 1, each equally likely
@@ -246,7 +246,7 @@ export class Room {
       case 'card': return CARD_MS;
       case 'pay': return (g.now.t === 'out' ? OUT_MS : PAY_MS) + GAP_MS;
       case 'traded': return TRADED_MS;
-      case 'auction': return quiet(g) ? SOLD_MS : this.left(`${g.no} ${g.rolls} ${g.auction.at} ${g.auction.bids}`, g.auction.bids ? RAISE_MS : BID_MS);
+      case 'auction': return quiet(g) ? SOLD_MS : this.left(`${g.no} ${g.rolls} ${g.auction.at} ${g.auction.bids}`, BID_MS);
       case 'trade': return this.left(`${g.no} ${g.rolls} trade ${g.offers} ${g.trade.replies}`, OFFER_MS);
       default: return null;
     }
@@ -282,7 +282,9 @@ export class Room {
       const { id } = g.seats[i];
       if (!this.players.find(p => p.id === id)?.bot) continue;
       const x = this.bots.think(g, i, this.traits, this.minds[id]);
-      if (x && (!next || x.ms < next.ms)) next = { i, ...x };
+      // In an auction, bots that bid go before those that drop out, or the clock could run out on them.
+      const late = x?.move.t === 'fold';
+      if (x && (!next || late < next.late || (late === next.late && x.ms < next.ms))) next = { i, late, ...x };
     }
     return next;
   }

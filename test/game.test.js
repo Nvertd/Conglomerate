@@ -294,7 +294,13 @@ test('two bids at the same moment: the higher counts, a late one is dropped', ()
   const until = room.clock.until;
   T.say(0, { t: 'fold', at });
   assert.equal(room.clock.until, until, 'leaving does not add time');
-  assert.ok(T.last(0).game.clock.left <= 6000);
+  assert.ok(T.last(0).game.clock.left <= 5000);
+  // Every bid starts the five seconds again, and at zero the land is sold to the highest bidder.
+  room.clock.until -= 3000;
+  T.say(1, { t: 'bid', at, n: 150 });
+  assert.ok(T.last(0).game.clock.left > 4900);
+  T.tick();
+  assert.deepEqual([g.auction, g.lands[at].owner], [null, 1]);
 });
 
 test('pause, rejoin, new players, host handover and return', () => {
