@@ -749,13 +749,19 @@ function drawInfo() {
   if (!about.by().isConnected) { T.look = T.hover = null; T.info.hidden = true; return; }
   T.info.classList.toggle('pinned', !!T.look);
   T.info.replaceChildren(...deed(about.at), T.look ? deals(about.at) : '');
-  // Beside the square, on whichever side has room.
-  const a = about.by().getBoundingClientRect(), w = T.info.offsetWidth, h = T.info.offsetHeight, W = document.documentElement.clientWidth, gap = 8;
-  let x = a.right + gap, y = a.top + a.height / 2 - h / 2;
-  if (x + w > W - gap) x = a.left - gap - w;
-  if (x < gap) { x = a.left + a.width / 2 - w / 2; y = a.top > innerHeight - a.bottom ? a.top - gap - h : a.bottom + gap; }
-  T.info.style.left = Math.max(gap, Math.min(W - w - gap, x)) + 'px';
-  T.info.style.top = Math.max(gap, Math.min(innerHeight - h - gap, y)) + 'px';
+  // Always over the board, never over the players: just inside the square, or at the edge nearest the list.
+  const a = about.by().getBoundingClientRect(), B = T.board.getBoundingClientRect(), w = T.info.offsetWidth, h = T.info.offsetHeight, gap = 6, on = T.board.contains(about.by());
+  const midX = a.left + a.width / 2 - w / 2, midY = a.top + a.height / 2 - h / 2, edge = B.width * .13; // the depth of a square
+  let x = on ? midX : B.right - w - gap, y = midY;
+  if (on && a.right < B.left + edge * 1.5) x = a.right + gap;
+  else if (on && a.left > B.right - edge * 1.5) x = a.left - gap - w;
+  else if (on && a.bottom < B.top + edge * 1.5) y = a.bottom + gap;
+  else if (on && a.top > B.bottom - edge * 1.5) y = a.top - gap - h;
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  x = clamp(x, B.left + gap, B.right - w - gap);
+  y = clamp(y, B.top + gap, B.bottom - h - gap);
+  T.info.style.left = clamp(x, gap, document.documentElement.clientWidth - w - gap) + 'px';
+  T.info.style.top = clamp(y, gap, innerHeight - h - gap) + 'px';
 }
 
 // A land as a small tile in a player's list, colored by its area. Gray while they don't own it.
