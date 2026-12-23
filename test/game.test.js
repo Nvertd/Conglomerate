@@ -448,6 +448,15 @@ test('bots pace their bids when all land is auctioned', () => {
   assert.ok(mean(500) < mean(1500) * .8, 'less cash in the game, lower bids');
 });
 
+test('a bot with far more cash blocks a rival\u2019s last land, once little land is left', () => {
+  const g = game(4, { sale: 'auction', salary: 300 }), reds = G.members(g, 'red'), at = reds[0];
+  G.board(g).forEach((sq, x) => { if (sq.set && x !== at) g.lands[x] = { owner: reds.includes(x) ? 0 : 2 + x % 2, houses: 0, mortgaged: false }; });
+  [727, 1437, 100, 100].forEach((n, i) => { g.seats[i].cash = n; });
+  g.phase = 'auction'; g.auction = { at, bid: 470, by: 0, outs: [2, 3], bids: 9 };
+  const bid = () => think(g, 1, LEVELS[5], { ...newMind('builder'), nerve: 0 }).move.t;
+  assert.equal(bid(), 'bid');
+  g.seats[1].cash = 800; assert.equal(bid(), 'fold', 'not when it would cost most of what it has');
+});
 test('bots bid on land they do not need, and make a rival pay for the last land of a color', () => {
   const top = (level, set, held) => { // the bid at which three bots stop bidding against player 0
     const g = game(4, { sale: 'auction' }), lands = G.members(g, set), at = lands.at(-1), minds = g.seats.map(() => ({ ...newMind('builder'), nerve: 0, taste: Object.fromEntries(G.SETS.map(s => [s, 0])) }));

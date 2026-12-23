@@ -19,6 +19,7 @@ export const newMind = style => ({ style, asked: -9, refused: {}, nerve: +(Math.
 const LAND = .028; // how often a visitor's turn ends on a given square
 const FAIR = 25;   // what a trade must bring to be worth the trouble
 const PUSH = .65;  // how much of a land's worth to a rival a bot makes them pay
+const RICH = 1.3, FEW = 12; // when a bot blocks a rival's last land outright: its cash against theirs, and how many lands are still unowned
 const JAILED = .6; // a bot stays in jail while its cash is less than this share of the worst rent
 const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60, 160], sight: [0, 20, 90, 220] };
 
@@ -128,7 +129,15 @@ export function think(g, i, traits, mind = newMind()) {
     // them, or keep it from them. Only while they lead; when someone else does, that one is already in the way.
     const rival = b[at].t === 'street' ? alive(g).find(x => x !== i && members(g, b[at].set).every(y => y === at || ownerOf(g, y) === x)) : undefined;
     if (rival !== undefined && !g.auction.outs.includes(rival)) {
-      const dear = Math.min(given(at, rival), g.seats[rival].cash) * PUSH * Math.min(1, L.sight * 1.4), push = Math.min(s.cash, dear - short(s.cash - dear) * .6);
+      const purse = g.seats[rival].cash, see = Math.min(1, L.sight * 1.4);
+      let dear = Math.min(given(at, rival), purse) * PUSH * see;
+      // A rival short of cash now can still build after a few laps. With clearly more cash than they have, and
+      // little land left to spend it on, a bot goes as far as it takes to keep the land from them.
+      if (s.cash > purse * RICH && b.filter((sq, x) => sq.set && ownerOf(g, x) === null).length <= FEW) {
+        const soon = b[at].price + areaBonus(g, b[at].set, Math.max(0, purse - bid) + 2 * g.salary) * see;
+        dear = Math.max(dear, Math.min(soon, purse + MIN_RAISE, s.cash * .55));
+      }
+      const push = Math.min(s.cash, dear - short(s.cash - dear) * .6);
       if (by === rival) limit = Math.max(limit, push);
       else if (by !== null && push - bid >= MIN_RAISE && limit - bid < MIN_RAISE) return null; // waits for the rival's next bid
     }
