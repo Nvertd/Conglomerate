@@ -247,6 +247,7 @@ function table(n, options = {}) {
   for (let i = 0; i < n; i++) assert.equal(T.room.join(K(i), { create: !i, name: 'P' + i, debug: true }), null);
   return T;
 }
+const logged = room => room.logs.entries.flatMap(e => e.lines);
 // Tries any move at all, legal or not, so odd orders of play are covered too.
 function chaos(T, n) {
   const { room } = T, g = room.game, i = G.actor(g) ?? rnd(n), at = rnd(40), t = ['roll', 'bail', 'pass', 'buy', 'leave', 'fold', 'end', 'build', 'build', 'sell', 'mortgage', 'clear', 'accept', 'decline', 'trade', 'bid', 'quit'][rnd(17)];
@@ -327,7 +328,37 @@ test('pause, rejoin, new players, host handover and return', () => {
   assert.ok(!room.players.some(p => p.key === K(1)));
   assert.equal(room.join(K(8), { name: 'P8' }), 'full');
   assert.equal(new Set(room.players.map(p => p.color)).size, 6);
-  assert.ok(room.lines.length && !room.lines.some(l => l.includes('P0')), 'logs hold no names');
+  assert.ok(logged(room).length && !logged(room).some(l => l.includes('P0')), 'logs hold no names');
+});
+
+test('debug log: a new entry after a game ends or a player leaves, not after a reload', () => {
+  const T = table(3), { room } = T, count = () => room.logs.entries.length, lastLine = () => room.logs.entries.at(-1).lines.at(-1);
+  T.say(0, { t: 'start' });
+  room.offline(K(2)); room.join(K(2), { name: 'P2' });
+  assert.equal(count(), 1);
+  for (let s = 0; room.game.phase !== 'over'; s++) {
+    assert.ok(s < 5000);
+    if (T.jobs.size) T.tick(); else chaos(T, 3);
+    if (room.game.phase === 'debt') T.say(G.actor(room.game), { t: 'quit' });
+    else if (s > 50) T.say(G.actor(room.game) ?? 0, { t: 'quit' });
+    if (s > 50 && !T.jobs.size) room.game.seats[room.game.turn].cash = 0;
+  }
+  assert.match(lastLine(), /won by p\d in round/);
+  assert.equal(count(), 1, 'the finished game stays the newest until something happens');
+  T.say(0, { t: 'start' });
+  assert.equal(count(), 2);
+  assert.match(room.logs.entries[1].lines[0], /^0\.0 here: p1, p2, p3; \w+/);
+  T.say(1, { t: 'exit' }); room.offline(K(1)); // the connection closes right after
+  assert.match(lastLine(), /p2 left$/);
+  assert.equal(room.paused, true);
+  room.join(K(1), { name: 'P1' });
+  assert.equal(count(), 3);
+  assert.match(room.logs.entries[2].lines[0], /game \w+, round 1/);
+  T.say(0, { t: 'lobby' }); T.say(0, { t: 'start' });
+  assert.equal(count(), 4);
+  assert.deepEqual(new Room({ send() {}, save() {}, later: () => () => {} }, structuredClone(room.toJSON())).logs.toJSON(), room.logs.toJSON());
+  T.say(1, { t: 'log' }); assert.ok(!T.box[K(1)].some(m => m.t === 'log'), 'host only');
+  T.say(0, { t: 'log' }); assert.equal(T.box[K(0)].findLast(m => m.t === 'log').entries.length, 4);
 });
 
 test('bots: seats, levels, traits', () => {
@@ -362,7 +393,7 @@ test('one person and bots play whole games at every level and with odd traits', 
       else { assert.equal(G.actor(g), 0, 'a bot never stalls'); T.say(0, { t: { roll: 'roll', offer: g.seats[0].cash > 400 ? 'buy' : 'leave', end: 'end', trade: g.round > 60 ? 'accept' : 'decline', debt: 'quit' }[g.phase] }); }
       sound(g);
     }
-    assert.ok(!room.lines.some(l => l.includes('refused')));
+    assert.ok(!logged(room).some(l => l.includes('refused')));
     assert.ok(!/taste|"style"/.test(JSON.stringify(T.last(0).game) + JSON.stringify(T.last(0).players)), 'bot thoughts stay on the server');
   }
 });

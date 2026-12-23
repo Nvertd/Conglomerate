@@ -9,7 +9,7 @@ export default {
   copyLink: '複製邀請連結', clickCopy: '點擊複製連結', copyCode: '複製房間代碼', codeCopied: '已複製房間代碼', copied: '已複製連結', qrLabel: '開啟房間 {code} 邀請連結的 QR 碼',
   debug: '除錯模式', debugWhat: '除錯模式的作用', debugOn: '除錯', getLog: '除錯紀錄',
   debugInfo: '記錄每一步、連線、錯誤和各玩家的瀏覽器，不含名字。房主把紀錄存到 GitHub 之前不會傳送任何資料；存到 GitHub 後會公開。',
-  logIntro: '這個房間到目前為止的所有紀錄。儲存後會公開。', logSave: '存到 GitHub', logDownload: '下載', logUpload: '開啟 GitHub 上傳頁',
+  logIntro: '這個房間到目前為止的所有紀錄。儲存後會公開。', logAll: '全選', logLatest: '最新：{name}', logSave: '存到 GitHub', logDownload: '下載', logUpload: '開啟 GitHub 上傳頁',
   logLong: '紀錄太長，無法直接傳送。請先下載，再把檔案拖到 GitHub 上傳頁。',
   endGame: '結束遊戲', endSure: '要替所有人結束這場遊戲嗎？', endText: '所有人會回到房間，這場遊戲不會保留。', keepPlaying: '繼續玩',
   notice_ended: '{name} 結束了遊戲', notice_back: '{name} 帶大家回到房間',

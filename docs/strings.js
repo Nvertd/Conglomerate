@@ -12,7 +12,7 @@ export const STRINGS = {
     copyLink: 'Copy invite link', clickCopy: 'Click to copy link', copyCode: 'Copy room code', codeCopied: 'Room code copied', copied: 'Link copied', qrLabel: 'QR code that opens the invite link for room {code}',
     debug: 'Debug mode', debugWhat: 'What debug mode does', debugOn: 'Debug', getLog: 'Debug log',
     debugInfo: 'Records moves, connections, errors and each player\u2019s browser, without names. Nothing is sent until the host saves the log to GitHub, where it is public.',
-    logIntro: 'Everything recorded in this room so far. It will be public once saved.', logSave: 'Save to GitHub', logDownload: 'Download', logUpload: 'Open GitHub upload',
+    logIntro: 'Everything recorded in this room so far. It will be public once saved.', logAll: 'All', logLatest: 'Latest: {name}', logSave: 'Save to GitHub', logDownload: 'Download', logUpload: 'Open GitHub upload',
     logLong: 'This log is too long to hand over directly. Download it, then drop the file on the GitHub upload page.',
     endGame: 'End game', endSure: 'End this game for everyone?', endText: 'Everyone goes back to the room, and this game is lost.', keepPlaying: 'Keep playing',
     notice_ended: '{name} ended the game', notice_back: '{name} brought everyone back to the room',

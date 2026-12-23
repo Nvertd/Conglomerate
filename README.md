@@ -26,6 +26,7 @@ Durable Object per room rolls the dice and checks every move.
 | `docs/room.js` | The referee: players, turns, timing |
 | `docs/net.js` | Connection to the server |
 | `docs/app.js`, `docs/style.css`, `docs/icons.js` | Interface and drawings |
+| `docs/debuglog.js` | Debug mode's log entries and the files made from them |
 | `docs/addressbar.js` | Keeps the address bar small on iPhones while playing |
 | `docs/strings.js` | English text and the choice of language |
 | `docs/lang/` | The other languages, one file each, loaded when needed |
@@ -39,5 +40,7 @@ Durable Object per room rolls the dice and checks every move.
     npm test
     npm run stamp    # after every change in docs/, sets the build tag
 
-**Debug mode** (a switch when creating a room) records moves, connections and errors without names. The
-host can save the log to `logs/` on the `debug-logs` branch.
+**Debug mode** (a switch when creating a room) records moves, connections and errors without names.
+The host opens **Debug log** in the room, at the table or on the win screen. A new entry begins after a game
+ends or a player leaves the room. The host picks one or more and downloads them, or saves them to `logs/` on
+the `debug-logs` branch.

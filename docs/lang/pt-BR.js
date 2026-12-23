@@ -9,7 +9,7 @@ export default {
   copyLink: 'Copiar link do convite', clickCopy: 'Clique para copiar o link', copyCode: 'Copiar código da sala', codeCopied: 'Código copiado', copied: 'Link copiado', qrLabel: 'QR code que abre o convite da sala {code}',
   debug: 'Modo de depuração', debugWhat: 'O que faz o modo de depuração', debugOn: 'Depuração', getLog: 'Registro',
   debugInfo: 'Registra jogadas, conexões, erros e o navegador de cada jogador, sem nomes. Nada é enviado até o anfitrião salvar o registro no GitHub, onde ele fica público.',
-  logIntro: 'Tudo o que foi registrado nesta sala até agora. Ficará público depois de salvo.', logSave: 'Salvar no GitHub', logDownload: 'Baixar', logUpload: 'Abrir envio do GitHub',
+  logIntro: 'Tudo o que foi registrado nesta sala até agora. Ficará público depois de salvo.', logAll: 'Todos', logLatest: 'Mais recente: {name}', logSave: 'Salvar no GitHub', logDownload: 'Baixar', logUpload: 'Abrir envio do GitHub',
   logLong: 'O registro é longo demais para enviar direto. Baixe o arquivo e solte-o na página de envio do GitHub.',
   endGame: 'Encerrar jogo', endSure: 'Encerrar o jogo para todos?', endText: 'Todos voltam para a sala e este jogo é perdido.', keepPlaying: 'Continuar jogando',
   notice_ended: '{name} encerrou o jogo', notice_back: '{name} levou todos de volta à sala',

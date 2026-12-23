@@ -1,7 +1,8 @@
 // The referee: one Room per game code, run by the Cloudflare Durable Object.
-import { newGame, act, advance, actor, alive, quiet, START, SALARY, SALES, MODES, CITIES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { newGame, act, advance, actor, alive, landsOf, quiet, START, SALARY, SALES, MODES, CITIES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { TRAITS, LEVELS, TOP, levelOf } from './traits.js';
 import { randomName } from './names.js';
+import { DebugLog } from './debuglog.js';
 
 // How long each step stays on screen.
 export const ROLL_MS = 700, HOP_MS = 150, FLY_MS = 480, GAP_MS = 200;
@@ -43,22 +44,24 @@ export class Room {
     this.minds = data?.minds ?? {}; // what each bot carries through a game
     this.clock = data?.clock ?? null; // when the running countdown ends
     this.debug = data?.debug ?? false;
-    this.lines = data?.lines ?? [];
-    this.began = data?.began ?? Date.now();
+    this.logs = new DebugLog(() => this.summary(), data?.logs);
     this.steps = data?.steps ?? 1;
     this.schedule(); // carry on with a step that a restart interrupted
   }
 
   toJSON() {
-    const { players, owner, game, nextId, nextNo, first, pick, rules, traits, minds, clock, debug, lines, began, step: steps } = this;
-    return { players, owner, game, nextId, nextNo, first, pick, rules, traits, minds, clock, debug, lines, began, steps };
+    const { players, owner, game, nextId, nextNo, first, pick, rules, traits, minds, clock, debug, step: steps } = this;
+    return { players, owner, game, nextId, nextNo, first, pick, rules, traits, minds, clock, debug, steps, logs: this.logs.toJSON() };
   }
 
   // Debug mode only. Players appear as p1, p2... and never by name.
   log(text) {
-    if (!this.debug) return;
-    this.lines.push(`${((Date.now() - this.began) / 1000).toFixed(1)} ${text}`);
-    if (this.lines.length > 700) this.lines.splice(this.lines.findIndex(x => !/ start p/.test(x)), 1); // how each game began stays
+    if (this.debug) this.logs.add(text);
+  }
+  // The first line of every log entry.
+  summary() {
+    const g = this.game, r = this.rules, who = this.players.map(p => p.id + (p.bot ? ' bot' : p.online ? '' : ' offline')).join(', ');
+    return `here: ${who}; ${r.city} ${r.mode} ${r.sale} start=${r.start} salary=${r.salary}${g ? `; game ${g.phase}, round ${g.round}, turn ${g.seats[g.turn].id}, ${g.seats.map((s, i) => `${s.id} at=${s.at} cash=${s.cash} lands=${landsOf(g, i).join('+') || '-'}`).join(', ')}` : '; no game'}`;
   }
 
   // Returns an error code, or null when the player is in.
@@ -103,12 +106,13 @@ export class Room {
     p.avatar = cleanAvatar(msg.avatar);
   }
 
-  offline(key) {
+  offline(key, why = 'offline') {
     const p = this.players.find(x => x.key === key);
     if (!p || !p.online) return;
     p.online = false;
     p.leftAt = Date.now();
-    this.log(p.id + ' offline');
+    this.log(`${p.id} ${why}`);
+    if (why === 'left') this.logs.end(); // only leaving on purpose does this, not a lost connection or a reload
     if (this.paused) { this.clock = null; this.schedule(); } // stops the clock
     this.push();
   }
@@ -186,6 +190,7 @@ export class Room {
       case 'lobby':
         if (!isHost || !g) return;
         this.log(g.phase === 'over' ? 'back to room' : 'game ended by host');
+        if (g.phase !== 'over') this.logs.end(); // a finished game has already ended its entry
         this.game = null;
         this.moved();
         for (const x of this.people) if (x !== p) this.send(x.key, { t: 'notice', code: g.phase === 'over' ? 'back' : 'ended', name: p.name });
@@ -197,13 +202,16 @@ export class Room {
         if (!who.bot && who.key === this.owner) this.owner = p.key; // removed for good, so the room changes hands
         if (!who.bot) this.send(who.key, { t: 'error', code: 'removed' });
         this.log('removed ' + who.id);
+        if (!who.bot && who.online) this.logs.end();
         break;
       }
+      case 'exit':
+        return this.offline(key, 'left');
       case 'note': // device details and errors reported by a player's browser
         if (typeof msg.text === 'string') this.log(`${p.id} ${msg.text.replace(/\s+/g, ' ').slice(0, 180)}`);
         return;
       case 'log':
-        if (isHost && this.debug) this.send(key, { t: 'log', lines: this.lines });
+        if (isHost && this.debug) this.send(key, { t: 'log', entries: this.logs.entries });
         return;
       default: { // a move in the game
         // no and step make sure that a late or repeated tap cannot act on a newer moment. Bids race
@@ -229,6 +237,11 @@ export class Room {
   // Changes with every step of every game.
   get step() { return this.steps ??= 1; }
   moved() {
+    const g = this.game;
+    if (g?.phase === 'over') {
+      this.log(`won by ${g.seats[g.winner].id} in round ${g.round}`);
+      this.logs.end();
+    }
     this.steps = this.step + 1;
     this.schedule();
   }
@@ -264,7 +277,6 @@ export class Room {
       this.cancel = null;
       // A bot whose move is refused must never hold up the table.
       if (first) { if (!this.move(bot.i, bot.move)) { this.log(`refused ${bot.move.t}`); this.giveUp(g, bot.i); } } else advance(g);
-      if (g.phase === 'over') this.log(`won by ${g.seats[g.winner].id} in round ${g.round}`);
       this.moved();
       this.push();
     }, first ? bot.ms : ms);

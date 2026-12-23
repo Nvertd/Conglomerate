@@ -560,8 +560,13 @@ dialog dt { font-weight: 800; }
   .qr { width: 124px; }
   .share { gap: 8px; }
   .coderow { gap: 0; }
+  .lobby .corner { inset-inline-end: 8px; } .lobby .corner.left { inset-inline: 8px auto; }
+  .lobby .corner:not(.left) > .iconbtn, .lobby .corner .language .iconbtn, .lobby .debugtag { min-width: 34px; padding: 0; }
+  .lobby .howto { padding: 0 10px; margin-inline-end: 4px; }
   .coderow h1 { font-size: 1.875rem; }
 }
+
+@media (max-width: 350px) { .lobby .fullbtn { display: none; } .lobby .howto { padding: 0 6px; } }
 
 /* Where the lists of lands don't fit, each opens over the page (peek in app.js). Hidden ones keep their place
    for the animations. */
@@ -573,6 +578,21 @@ dialog dt { font-weight: 800; }
 .tight .person > .lands::before { content: ''; position: absolute; inset: -8px 0; z-index: -1; } /* the mouse can cross the gap */
 .tight .person.peek { z-index: 1; opacity: 1; }
 .tight .person.peek > .lands { visibility: visible; opacity: 1; }
+
+/* ---- Debug page ---- */
+.withicon { display: inline-flex; align-items: center; gap: 8px; }
+.loglist { display: grid; align-content: start; max-height: min(300px, 40dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.logpick label { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.logpick .all { font-weight: 700; border-bottom: 1px solid var(--line); }
+.logpick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.logview { display: none; } /* only where there is room */
+.debugpage a[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+@media (min-width: 861px) and (min-height: 560px) {
+  dialog.debugpage { width: min(800px, calc(100vw - 32px)); }
+  .logs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 28px; }
+  .logview { display: grid; grid-template-rows: auto 1fr; gap: 8px; align-content: start; }
+  .loglist { max-height: 300px; padding-right: 12px; }
+}
 
 /* ---- iPhones: a tall page behind the table keeps the address bar shrunk (addressbar.js) ---- */
 .barstop { display: none; position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }

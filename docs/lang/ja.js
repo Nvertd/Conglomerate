@@ -9,7 +9,7 @@ export default {
   copyLink: '招待リンクをコピー', clickCopy: 'クリックでリンクをコピー', copyCode: '部屋コードをコピー', codeCopied: '部屋コードをコピーしました', copied: 'リンクをコピーしました', qrLabel: '部屋 {code} の招待リンクを開くQRコード',
   debug: 'デバッグモード', debugWhat: 'デバッグモードについて', debugOn: 'デバッグ', getLog: 'デバッグログ',
   debugInfo: '操作、接続、エラー、各プレイヤーのブラウザを名前なしで記録します。ホストがGitHubに保存するまで何も送信されません。保存すると公開されます。',
-  logIntro: 'この部屋のこれまでの記録です。保存すると公開されます。', logSave: 'GitHubに保存', logDownload: 'ダウンロード', logUpload: 'GitHubのアップロードを開く',
+  logIntro: 'この部屋のこれまでの記録です。保存すると公開されます。', logAll: 'すべて', logLatest: '最新：{name}', logSave: 'GitHubに保存', logDownload: 'ダウンロード', logUpload: 'GitHubのアップロードを開く',
   logLong: 'ログが長すぎて直接渡せません。ダウンロードして、GitHubのアップロードページにドロップしてください。',
   endGame: 'ゲームを終了', endSure: '全員のゲームを終了しますか？', endText: '全員が部屋に戻り、このゲームは失われます。', keepPlaying: '続ける',
   notice_ended: '{name} がゲームを終了しました', notice_back: '{name} が全員を部屋に戻しました',
