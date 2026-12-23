@@ -163,7 +163,7 @@ export default {
   },
   changeLog: 'Novedades',
   changes: {
-    '2026-12-23': ['Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
+    '2026-12-23': ['Los bots gastan su dinero con más cabeza', 'Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
     '2026-12-22': ['Monumentos en el tablero Solo terrenos', 'Construir, vender e hipotecar en el tablero', 'Tratos tocando los terrenos', 'Ocho tableros, uno por ciudad', 'Primera versión'],
   },
   rules: [

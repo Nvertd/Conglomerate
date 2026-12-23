@@ -1,7 +1,7 @@
 // Chooses a bot's moves. How well it plays is set by six traits, described in docs/traits.js. The
 // lower levels make the mistakes people make, never random ones.
 // Everything on the table is public, and no bot sees hidden cards.
-import { SETS, BAIL, JAIL, MIN_RAISE, act, actor, alive, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, landsOf, loanOf, members, ownerOf, raisable, rentAt } from '../docs/game.js';
+import { SETS, BAIL, JAIL, MIN_RAISE, act, actor, alive, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, CARDS, DECKS, landsOf, loanOf, members, ownerOf, raisable, rentAt } from '../docs/game.js';
 import { strengths } from '../docs/traits.js';
 
 // Personalities: how much more or less each keeps back, bids and trades, and what it is fond of.
@@ -13,18 +13,19 @@ export const STYLES = {
 };
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 // What a bot carries through one game. refused: trades that were turned down, not asked again for a while.
-export const newMind = style => ({ style, asked: -9, refused: {}, taste: Object.fromEntries(SETS.map(s => [s, +gauss().toFixed(2)])) });
+// nerve: how freely it bids, see pace().
+export const newMind = style => ({ style, asked: -9, refused: {}, nerve: +(Math.random() * 2 - 1).toFixed(2), taste: Object.fromEntries(SETS.map(s => [s, +gauss().toFixed(2)])) });
 
 const LAND = .028; // how often a visitor's turn ends on a given square
 const FAIR = 25;   // what a trade must bring to be worth the trouble
 const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60, 160], sight: [0, 20, 90, 220] };
 
 // What owning a whole area adds to the price of its lands: rent with three houses for the rest of
-// the game, less the houses. visits: how many times rivals will still pass by.
+// the game, less the houses. It takes cash to build them, so little cash means little bonus. visits: how many times rivals will still pass by.
 function areaBonus(g, set, cash) {
   const list = members(g, set), sq = board(g)[list[0]], cost = 3 * sq.build * list.length, visits = 18 + 18 * (alive(g).length - 1);
   const rent = list.reduce((n, at) => n + board(g)[at].rent[3], 0) * LAND * visits;
-  return Math.max(rent - cost, sq.price * .5) * Math.min(1, .45 + cash / cost / 2);
+  return Math.max(rent - cost, sq.price * .5) * Math.min(1, .05 + cash / cost / 2);
 }
 // How well a player stands, in cash. see: the share of the area bonus the bot takes into account.
 function standing(g, i, see, fond) {
@@ -44,16 +45,36 @@ function standing(g, i, see, fond) {
   }
   return sum;
 }
-// Cash to keep back: the worst rent within reach, eased by how unlikely it is, and a bit of change.
+// What the luck cards and taxes of a square cost on average, and at worst. Zero on the Land only board.
+function toll(g, i, at) {
+  const sq = board(g)[at];
+  if (sq.t === 'tax') return [sq.n, sq.n];
+  if (!DECKS.includes(sq.k)) return [0, 0];
+  const mine = landsOf(g, i).map(x => g.lands[x].houses), towers = mine.filter(n => n === 5).length, houses = mine.reduce((n, x) => n + x % 5, 0);
+  const bills = Object.values(CARDS[sq.k]).map(c => Math.max(0, -(c.n ?? 0), -(c.each ?? 0) * (alive(g).length - 1), c.fix ? c.fix[0] * houses + c.fix[1] * towers : 0));
+  return [bills.reduce((a, b) => a + b, 0) / bills.length, Math.max(...bills)];
+}
+// Cash to keep back: the worst bill within reach, eased by how unlikely it is, and a bit of change.
 function danger(g, i) {
   const s = g.seats[i], sum = [];
   for (let n = 2; n <= 12; n++) {
     const at = (s.at + n) % 40, owner = ownerOf(g, at), odds = (6 - Math.abs(7 - n)) / 36;
-    if (owner !== null && owner !== i) sum.push([rentAt(g, at, n), odds]);
+    if (owner !== null) { if (owner !== i) sum.push([rentAt(g, at, n), odds]); continue; }
+    const [mean, worst] = toll(g, i, at);
+    if (mean) sum.push([mean, odds], [worst * .5, 0]);
   }
   const worst = Math.max(0, ...sum.map(x => x[0]));
   const anywhere = Math.max(0, ...Object.keys(g.lands).filter(at => g.lands[at].owner !== i).map(at => rentAt(g, at)));
   return 60 + Math.max(worst * .7, sum.reduce((n, [r, p]) => n + r * p, 0) * 2, anywhere * .35);
+}
+// How far money goes in the auctions still to come: all the cash that players hold, and will be paid for
+// passing Go until the land is gone, against the list prices of what is left. From this comes the share of
+// a land's worth that a bid may reach. Bidding the full worth early on leaves nothing for the bargains that
+// follow. nerve, from -1 to 1, is each bot's own: when all bid alike, whoever differs wins.
+function pace(g, nerve) {
+  const open = board(g).filter((sq, at) => sq.set && ownerOf(g, at) === null), seats = alive(g).map(x => g.seats[x]);
+  const purse = seats.reduce((sum, s) => sum + Math.max(0, s.cash - 50), 0) + g.salary * open.length / 4;
+  return Math.min(1, (purse / open.reduce((sum, sq) => sum + sq.price, 0)) ** .6 * (.85 + .35 * nerve));
 }
 const copy = g => ({ ...g, seats: g.seats.map(s => ({ ...s, passes: [...s.passes] })), lands: Object.fromEntries(Object.entries(g.lands).map(([k, l]) => [k, { ...l }])) });
 
@@ -71,9 +92,10 @@ export function think(g, i, traits, mind = newMind()) {
   const change = (h, x) => standing(h, x, L.sight, fond) - standing(g, x, L.sight, fond);
   const say = (move, ms) => ({ move, ms: Math.round(ms * (.8 + Math.random() * .5)) });
 
-  // Worth of an unowned land, and of keeping it from whoever wants it most.
+  // Worth of an unowned land, with the cash that is left after paying for it, and of keeping it from whoever wants it most.
   const landWorth = at => {
-    const given = x => { const h = copy(g); h.lands[at] = { owner: x, houses: 0, mortgaged: false }; return change(h, x); };
+    const cost = Math.max(b[at].price, g.auction?.bid ?? 0);
+    const given = x => { const h = copy(g), paid = Math.min(cost, g.seats[x].cash); h.lands[at] = { owner: x, houses: 0, mortgaged: false }; h.seats[x].cash -= paid; return change(h, x) + paid; };
     return given(i) + envy * Math.max(0, ...alive(g).filter(x => x !== i).map(x => given(x) - b[at].price));
   };
   const least = list => list.sort((x, y) => x[1] - y[1])[0]?.[0];
@@ -91,6 +113,8 @@ export function think(g, i, traits, mind = newMind()) {
     if (!canBid(g, i)) return null;
     const { at, bid, by } = g.auction;
     let limit = landWorth(at) * L.haggle * (1 + habit * (style?.bid ?? 0));
+    // When all land is auctioned, better players pace their bids so that the money lasts.
+    if (g.sale === 'auction') limit *= 1 - (1 - pace(g, mind.nerve ?? 0)) * Math.min(1, L.sight);
     limit = Math.min(s.cash, limit - short(s.cash - limit) * .6);
     const gap = limit - bid;
     if (gap < MIN_RAISE) return say({ t: 'fold' }, 900 + Math.random() * 900);

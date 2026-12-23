@@ -163,7 +163,7 @@ export default {
   },
   changeLog: 'Novidades',
   changes: {
-    '2026-12-23': ['Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
+    '2026-12-23': ['Bots gastam o dinheiro com mais cuidado', 'Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
     '2026-12-22': ['Pontos turísticos no tabuleiro Só terrenos', 'Construir, vender e hipotecar no tabuleiro', 'Trocas tocando nos terrenos', 'Oito tabuleiros, um por cidade', 'Primeira versão'],
   },
   rules: [

@@ -403,3 +403,16 @@ test('every language has every text, with the same blanks', async () => {
 test('the page carries the current build tag', () => {
   assert.equal(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), stamped(), 'run npm run stamp');
 });
+
+test('bots pace their bids when all land is auctioned', () => {
+  const top = (sale, at, cash) => { // the bid at which a level 5 bot of average nerve drops out
+    const g = game(4, { sale }), mind = { ...newMind('builder'), nerve: 0 };
+    g.seats.forEach(s => { s.cash = cash; });
+    g.phase = 'auction'; g.auction = { at, bid: 0, by: 1, outs: [], bids: 1 };
+    while (g.auction.bid < cash && think(g, 0, LEVELS[5], mind).move.t === 'bid') g.auction.bid += 10;
+    return g.auction.bid / G.board(g)[at].price;
+  };
+  const mean = cash => [6, 16, 24].reduce((n, at) => n + top('auction', at, cash), 0) / 3;
+  assert.ok(mean(1500) > .8 && mean(1500) < 2.2, String(mean(1500)));
+  assert.ok(mean(500) < mean(1500) * .8, 'less cash in the game, lower bids');
+});

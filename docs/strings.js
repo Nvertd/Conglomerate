@@ -167,7 +167,7 @@ export const STRINGS = {
     },
     changeLog: 'Change log',
     changes: {
-      '2026-12-23': ['Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
+      '2026-12-23': ['Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
       '2026-12-22': ['Land only board with landmarks', 'Build, sell and mortgage on the board', 'Trades by tapping lands', 'Eight city boards', 'First version'],
     },
     rules: [
