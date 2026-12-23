@@ -456,6 +456,15 @@ test('a bot with far more cash blocks a rival\u2019s last land, once little land
   const bid = () => think(g, 1, LEVELS[5], { ...newMind('builder'), nerve: 0 }).move.t;
   assert.equal(bid(), 'bid');
   g.seats[1].cash = 800; assert.equal(bid(), 'fold', 'not when it would cost most of what it has');
+  // Having bought it for 730, it does not hand it over for less.
+  const mind = { ...newMind('builder'), nerve: 0 };
+  g.seats[1].cash = 1437; g.auction.bid = 720;
+  assert.deepEqual(think(g, 1, LEVELS[5], mind).move, { t: 'bid', n: 730 });
+  g.seats[1].cash = 707; g.lands[at] = { owner: 1, houses: 0, mortgaged: false }; g.auction = null; g.phase = 'trade';
+  g.seats[0].cash = 1000;
+  const answer = cash => { g.trade = { from: 0, to: 1, give: { cash, lands: [], passes: 0 }, get: { cash: 0, lands: [at], passes: 0 }, replies: 1 }; return think(g, 1, LEVELS[5], mind).move.t; };
+  assert.equal(answer(510), 'decline'); assert.equal(answer(720), 'decline'); assert.equal(answer(900), 'accept');
+  g.round += 12; assert.equal(answer(600), 'accept', 'later on only the table counts');
 });
 test('bots bid on land they do not need, and make a rival pay for the last land of a color', () => {
   const top = (level, set, held) => { // the bid at which three bots stop bidding against player 0

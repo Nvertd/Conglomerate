@@ -20,6 +20,7 @@ const LAND = .028; // how often a visitor's turn ends on a given square
 const FAIR = 25;   // what a trade must bring to be worth the trouble
 const PUSH = .65;  // how much of a land's worth to a rival a bot makes them pay
 const RICH = 1.3, FEW = 12; // when a bot blocks a rival's last land outright: its cash against theirs, and how many lands are still unowned
+const FADE = 8;    // rounds until a bot forgets what a land cost it
 const JAILED = .6; // a bot stays in jail while its cash is less than this share of the worst rent
 const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60, 160], sight: [0, 20, 90, 220] };
 
@@ -144,7 +145,9 @@ export function think(g, i, traits, mind = newMind()) {
     const gap = limit - bid;
     if (gap < MIN_RAISE) return say({ t: 'fold' }, 900 + Math.random() * 900);
     const step = by === null ? Math.max(MIN_RAISE, Math.round(b[at].price * .04) * 10) : gap > 150 ? 50 : gap > 50 ? 20 : MIN_RAISE;
-    return say({ t: 'bid', n: bid + Math.min(step, Math.floor(gap / 10) * 10) }, 900 + Math.random() * 1300);
+    const n = bid + Math.min(step, Math.floor(gap / 10) * 10);
+    (mind.paid ??= {})[at] = { n, round: g.round }; // what the land cost, if this bid wins
+    return say({ t: 'bid', n }, 900 + Math.random() * 1300);
   }
   if (actor(g) !== i) return null;
 
@@ -160,7 +163,20 @@ export function think(g, i, traits, mind = newMind()) {
   // in return costs dearly later, the more so if they have the cash to build at once.
   const full = (h, x) => SETS.filter(set => b.some(sq => sq.set === set && sq.t === 'street') && members(h, set).every(at => ownerOf(h, at) === x)).length;
   const grudge = (h, x, y) => (full(h, x) > full(g, x) && full(h, y) <= full(g, y) ? envy + .4 * Math.min(1, L.sight) * Math.min(1, h.seats[x].cash / 1200) : envy) * Math.max(0, change(h, x));
-  const gain = (h, x) => change(h, i) - grudge(h, x, i) - short(h.seats[i].cash) + short(s.cash);
+  const worth = (h, x) => change(h, i) - grudge(h, x, i) - short(h.seats[i].cash) + short(s.cash);
+  // A land that was dear because x needed it for a color is not handed to them for less right after. The price
+  // fades over the next rounds, and then only the table as it is counts.
+  const cap = (h, x) => {
+    if (!mind.paid || full(h, x) <= full(g, x) || full(h, i) > full(g, i)) return Infinity;
+    const key = landsOf(g, i).filter(at => mind.paid[at] && ownerOf(h, at) === x && b[at].t === 'street' && members(h, b[at].set).every(y => ownerOf(h, y) === x));
+    const floor = key.reduce((sum, at) => sum + mind.paid[at].n * Math.min(1, Math.max(0, 1 - (g.round - mind.paid[at].round - 1) / FADE)), 0);
+    if (!floor) return Infinity;
+    const rest = copy(h); // the deal without those lands and without the cash
+    for (const at of key) rest.lands[at].owner = i;
+    rest.seats[i].cash = s.cash; rest.seats[x].cash = g.seats[x].cash;
+    return h.seats[i].cash - s.cash + change(rest, i) + FAIR - floor * Math.min(1, L.sight);
+  };
+  const gain = (h, x) => Math.min(worth(h, x), cap(h, x));
   if (g.phase === 'trade') {
     const { from, give, get, replies } = g.trade, h = deal(from, i, give, get);
     const mine = gain(h, from) + (give.passes - get.passes) * 40;
