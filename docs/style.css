@@ -201,6 +201,20 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .fan { display: flex; gap: 10px; --cw: 92px; }
 .fan .card { width: var(--cw); aspect-ratio: 5 / 7; }
 .fan .title { font-size: .75rem; padding: 6px 2px 0; letter-spacing: -.01em; }
+/* Alive: dealt one by one, swaying, leaning toward the mouse or finger, and growing a building at a tap */
+.fan { width: max-content; max-width: 100%; }
+.fan .card { grid-template-rows: auto auto 1fr auto; cursor: pointer; -webkit-user-select: none; user-select: none; transform: perspective(600px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--up, 0px)); transition: transform .25s var(--ease), box-shadow .25s; animation: deal .6s var(--ease) calc(var(--i) * 110ms) backwards, sway 4.5s ease-in-out calc(var(--i) * -1.5s) infinite; }
+.fan.still .card { animation: sway 4.5s ease-in-out calc(var(--i) * -1.5s) infinite; }
+.fan .near { --up: -7px; box-shadow: inset 0 0 0 1px var(--card-line), 0 14px 26px #0005; }
+.fan .card:active { --up: 0px; }
+.homes { align-self: end; display: flex; align-items: flex-end; justify-content: center; }
+.fan .homes .mark { width: calc(var(--cw) * .19); height: calc(var(--cw) * .19); }
+.fan .homes .m-tower { width: calc(var(--cw) * .36); height: calc(var(--cw) * .36); }
+.homes .fresh { transform-origin: 50% 100%; animation: grow .5s cubic-bezier(.3, 1.6, .5, 1); }
+.fan .cost { transition: color .3s; } .fan .earns { color: var(--ink); }
+@keyframes deal { from { opacity: 0; transform: translate(-40px, 60px) rotate(-14deg); } }
+@keyframes sway { 50% { translate: 0 -4px; } }
+@keyframes grow { from { transform: scale(.7, 0); } }
 /* Anything you can pick right now has a yellow border. */
 @keyframes ready { 0%, 100% { outline-color: var(--pick); } 50% { outline-color: color-mix(in srgb, var(--pick) 55%, var(--bg)); } }
 .card.pick, .dicebtn.pick .die { outline: 2.5px solid var(--pick); outline-offset: 1px; animation: ready 1.8s ease-in-out infinite; cursor: pointer; }
@@ -500,6 +514,7 @@ dialog dt { font-weight: 800; }
   .side .self .lands { --h: 18px; } .side.of5 .lands, .side.of6 .lands { --h: 14px !important; }
 } }
 @media (max-width: 860px) {
+  .home:not(.lobby) { padding-top: 62px; } /* clear of the icons at the top */
   .top { padding: 0 6px; gap: 0; }  .cityname { padding-inline-start: 6px; font-size: 1rem; }
   .tool .word { display: none; }
   .tool .icon { display: grid; }

@@ -83,6 +83,50 @@ const placeName = (key, city) => { const [, set, n] = key.match(/^(\D+)(\d)$/) ?
 const areaName = (set, city) => names(city)[set]?.[0] ?? t('utilities');
 // One land as a small card. The home page uses it too.
 const landCard = (sq, tag = 'button') => el(`${tag}.card.c-${sq.set}`, {}, el('span.band', {}, areaName(sq.set)), el('span.title', {}, placeName(sq.k)), COLORS[sq.set] ? '' : mark(['station', 'sight'].includes(sq.t) ? sq.t : sq.k), el('span.cost', {}, money(sq.price)));
+// The three lands on the home page. They lean toward the mouse or finger, and a tap builds: four houses, then a
+// tower, then an empty lot again. Left alone, they build by themselves.
+const lots = [0, 1, 3]; // houses on each, kept while the page is redrawn
+let dealt = false;
+function showpiece() {
+  const box = el('.fan' + (dealt ? '.still' : ''), { ariaHidden: 'true' }), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let rest = 0; // when it may build by itself again
+  const cards = [1, 32, 39].map((at, i) => {
+    const sq = BOARDS.classic[at], card = landCard(sq, 'div'), cost = card.lastChild, homes = el('span.homes');
+    cost.before(homes);
+    const paint = () => {
+      const n = lots[i];
+      homes.replaceChildren(...n === 5 ? [mark('tower')] : Array.from({ length: n }, () => mark('house')));
+      cost.replaceChildren(money(n ? sq.rent[n] : sq.price));
+      cost.classList.toggle('earns', n > 0);
+    };
+    card.build = () => { lots[i] = (lots[i] + 1) % 6; paint(); homes.lastChild?.classList.add('fresh'); };
+    card.onclick = () => { rest = performance.now() + 5000; card.build(); };
+    card.style.setProperty('--i', i);
+    paint();
+    return card;
+  });
+  const lean = e => {
+    rest = performance.now() + 2500;
+    for (const c of cards) {
+      const r = box.getBoundingClientRect(), x = r.left + c.offsetLeft - box.offsetLeft + c.offsetWidth / 2, y = r.top + r.height / 2, to = (n, size) => Math.max(-1, Math.min(1, n / size));
+      c.style.setProperty('--ry', to(e.clientX - x, r.width / 2) * 20 + 'deg');
+      c.style.setProperty('--rx', to(y - e.clientY, r.height / 2) * 14 + 'deg');
+      c.classList.toggle('near', Math.abs(e.clientX - x) < c.offsetWidth / 2);
+    }
+  };
+  const level = () => { for (const c of cards) { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); c.classList.remove('near'); } };
+  box.append(...cards);
+  box.addEventListener('pointermove', lean);
+  box.addEventListener('pointerdown', lean);
+  for (const end of ['pointerleave', 'pointercancel']) box.addEventListener(end, level);
+  let turn = 0;
+  const tick = setInterval(() => {
+    if (!box.isConnected) return clearInterval(tick);
+    if (!document.hidden && !calm.matches && performance.now() > rest) cards[turn++ % 3].build();
+  }, 1300);
+  dealt = true;
+  return box;
+}
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 function setDie(d, n) {
   if (d.n === n) return d;
@@ -537,7 +581,7 @@ function home(error) {
     err.hidden = false;
   };
   screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, fullButton(), languageButton(), themeButton()), el('div.homebox.split', {},
-    el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [1, 32, 39].map(at => landCard(BOARDS.classic[at], 'div'))), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
+    el('.brand', {}, showpiece(), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
       back,

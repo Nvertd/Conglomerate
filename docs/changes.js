@@ -5,6 +5,14 @@ export const CHANGES = [
   {
     date: '2026-12-23',
     items: [
+      { build: '1f48df1',
+        en: 'Tap the cards on the home page to build',
+        'zh-Hant': '點首頁的卡片就能蓋房子',
+        ja: 'ホームのカードをタップして建設',
+        'pt-BR': 'Toque nos cartões da página inicial para construir',
+        ru: 'Нажимайте на карточки на главной, чтобы строить',
+        es: 'Toca las tarjetas de inicio para construir',
+        hi: 'होम पेज के कार्ड दबाकर मकान बनाएँ' },
       { build: '9fc3fb3',
         en: 'Bots haggle over trades',
         'zh-Hant': '機器人交易時會討價還價',
