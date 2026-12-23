@@ -1,6 +1,7 @@
 // Español
 export default {
   sep: ', ', money: '${n}', title: 'Conglomerate', tagline: 'Compra una ciudad entera, calle a calle.', madeBy: 'Economía inspirada en Monopoly, a partir de The Landlord\u2019s Game, de Lizzie Magie.\nhecho por {maker} con {claude}',
+  goFull: 'Pantalla completa', exitFull: 'Salir de pantalla completa', homeScreen: 'Añadir a pantalla de inicio', homeScreenHow: 'Los navegadores del iPhone no permiten la pantalla completa. Toca el botón Compartir del navegador y luego «Añadir a pantalla de inicio». Quizá tengas que desplazarte o mostrar más opciones. Después abre el juego desde ahí.', homeScreenRoom: 'Hazlo entre partidas. La versión de la pantalla de inicio empieza de cero, sin tu nombre ni tu sitio en esta sala.',
   toLight: 'Cambiar a modo claro', toDark: 'Cambiar a modo oscuro', language: 'Idioma',
   yourName: 'Tu nombre', namePlaceholder: 'Nombre', nameRule: 'Letras sin acento y números, hasta {n}', randomName: 'Nombre al azar', changePicture: 'Cambiar foto', removePicture: 'Quitar foto',
   createRoom: 'Crear una sala', roomCode: 'Código de sala', join: 'Entrar', joinRoom: 'Entrar en la sala {code}', backTo: 'Volver a la sala {code}',
@@ -163,7 +164,7 @@ export default {
   },
   changeLog: 'Novedades',
   changes: {
-    '2026-12-23': ['Los bots gastan su dinero con más cabeza', 'Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
+    '2026-12-23': ['Botón de pantalla completa', 'Los bots gastan su dinero con más cabeza', 'Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
     '2026-12-22': ['Monumentos en el tablero Solo terrenos', 'Construir, vender e hipotecar en el tablero', 'Tratos tocando los terrenos', 'Ocho tableros, uno por ciudad', 'Primera versión'],
   },
   rules: [

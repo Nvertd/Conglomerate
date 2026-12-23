@@ -4,6 +4,7 @@
 export const STRINGS = {
   en: {
     sep: ', ', money: '${n}', title: 'Conglomerate', tagline: 'Buy a whole city, one street at a time.', madeBy: 'Economy inspired by Monopoly, from Lizzie Magie\u2019s The Landlord\u2019s Game.\nmade by {maker} with {claude}',
+    goFull: 'Full screen', exitFull: 'Exit full screen', homeScreen: 'Add to Home Screen', homeScreenHow: 'iPhone browsers can’t go full screen. Tap the browser’s Share button, then “Add to Home Screen”. You may need to scroll or show more options. Then open the game from there.', homeScreenRoom: 'Do this between games. The Home Screen version starts fresh, without your name or your seat in this room.',
     toLight: 'Switch to light mode', toDark: 'Switch to dark mode', language: 'Language',
     yourName: 'Your name', namePlaceholder: 'Name', nameRule: 'English letters and numbers, up to {n}', randomName: 'Random name', changePicture: 'Change picture', removePicture: 'Remove picture',
     createRoom: 'Create a room', roomCode: 'Room code', join: 'Join', joinRoom: 'Join room {code}', backTo: 'Back to room {code}',
@@ -167,7 +168,7 @@ export const STRINGS = {
     },
     changeLog: 'Change log',
     changes: {
-      '2026-12-23': ['Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
+      '2026-12-23': ['Full screen button', 'Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
       '2026-12-22': ['Land only board with landmarks', 'Build, sell and mortgage on the board', 'Trades by tapping lands', 'Eight city boards', 'First version'],
     },
     rules: [

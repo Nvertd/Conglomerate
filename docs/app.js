@@ -112,8 +112,34 @@ function languageButton() {
   box.append(b);
   return box;
 }
+// Full screen hides the browser's bars. iPhones allow it for videos only, so there the button tells how to put
+// the game on the Home Screen, where it opens without bars.
+const FULL = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', UNFULL = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
+const root = document.documentElement;
+const goFull = root.requestFullscreen ?? root.webkitRequestFullscreen, noFull = document.exitFullscreen ?? document.webkitExitFullscreen;
+const canFull = !!goFull && !!(document.fullscreenEnabled ?? document.webkitFullscreenEnabled);
+const isFull = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
+const onApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const asApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function paintFull(b) {
+  b.replaceChildren(icon(isFull() ? UNFULL : FULL));
+  b.title = b.ariaLabel = t(isFull() ? 'exitFull' : 'goFull');
+}
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.fullbtn').forEach(paintFull));
+function fullButton() {
+  if (asApp() || !(canFull || onApple)) return '';
+  const b = el('button.link.iconbtn.fullbtn', { type: 'button', onclick: async () => {
+    if (!canFull) return homeScreenTip();
+    try { await (isFull() ? noFull.call(document) : goFull.call(root)); } catch { /* the browser said no */ }
+  } });
+  paintFull(b);
+  return b;
+}
+function homeScreenTip() {
+  dialog(el('h2', {}, t('homeScreen')), el('p', {}, t('homeScreenHow')), state ? el('p.muted', {}, t('homeScreenRoom')) : '',
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+}
 function themeButton() {
-  const root = document.documentElement;
   const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
     if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
     store.set('theme', root.dataset.theme ?? 'dark');
@@ -475,7 +501,7 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, languageButton(), themeButton()), el('.corner.low', {}, el('button.link.iconbtn.logbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: changeLog }, icon(HISTORY))), el('div.homebox.split', {},
+  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, fullButton(), languageButton(), themeButton()), el('.corner.low', {}, el('button.link.iconbtn.logbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: changeLog }, icon(HISTORY))), el('div.homebox.split', {},
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [1, 32, 39].map(at => landCard(BOARDS.classic[at], 'div'))), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
@@ -584,7 +610,7 @@ function lobby() {
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), languageButton(), themeButton()), el('div.homebox', {},
+    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
     el('.half', {}, el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY)))),
@@ -669,7 +695,7 @@ function buildTable(g) {
   T.info = el('.details.window', { ariaLive: 'polite' });
   T.view = el('.game', {},
     el('header.top', {}, el('b.cityname', {}, t('cities')[g.city]), T.debug = el('span'),
-      tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), languageButton(), themeButton()),
+      tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), fullButton(), languageButton(), themeButton()),
     el('.table', {}, T.board, el('.side.of' + n, {}, [...T.people].sort((a, b) => a.order - b.order).map(P => P.root))), T.info);
   screen(T.view);
   fitNames(T);
