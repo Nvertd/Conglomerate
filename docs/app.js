@@ -1,4 +1,4 @@
-import { SIGHT, UTILITY, rentAt, alive, BOARDS, CARDS, SETS, COLORS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLAYERS, MAX_PLAYERS, MAX_OFFERS, actor, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, isLand, landsOf, loanOf, members, ownerOf, ownsSet, sellGain, sellsAll, total, worth } from './game.js';
+import { SIGHT, UTILITY, rentAt, alive, BOARDS, CARDS, SETS, COLORS, CITIES, MODES, SALES, START, SALARY, BAIL, MIN_PLAYERS, MAX_PLAYERS, MAX_OFFERS, actor, board, canBid, canBuild, canClear, canMortgage, canSell, canTrade, clearCost, isLand, landsOf, loanOf, members, ownerOf, ownsSet, sellGain, sellsAll, total } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, money, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
@@ -687,7 +687,7 @@ function buildTable(g) {
     const P = { id: s.id, i, mine: i === mineAt, avatar: el('.avatar'), name: el('.name'), cash: el('span.cash'), shown: s.cash, tags: el('span.tags') };
     P.lands = el('.lands', { role: 'group' });
     P.root = colored(el('.person' + (P.mine ? '.self' : '')), i);
-    P.root.append(el('.idline', {}, el('button.who2', { type: 'button', onclick: () => landsWindow(i) }, P.avatar, P.name), P.tags, P.cash), P.lands);
+    P.root.append(el('.idline', {}, el('.who2', {}, P.avatar, P.name), P.tags, P.cash), P.lands);
     // While an offer is put together, a tap on a land in a player's list picks it, and a tap elsewhere picks the player.
     P.root.addEventListener('click', e => {
       if (!T.draft) return;
@@ -818,7 +818,7 @@ document.addEventListener('focusout', () => hover(null));
 const HOLD_MS = 400;
 let holding = null, held = false;
 // Where the lists of lands don't fit on the screen, each opens over the page: while the mouse is on its player,
-// or while a finger holds them. A tap opens the full list.
+// or while a finger holds them.
 function fit(T) {
   const { view } = T, page = root.classList.contains('barroom') ? view : root;
   peek(null);
@@ -899,22 +899,6 @@ function chip(at, tag = 'span', held = true) {
   const g = state.game, sq = board(g)[at], l = held ? g.lands[at] : null;
   return el(`${tag}.chip.c-${sq.set}` + (l?.mortgaged ? '.loan' : ''), { title: l?.mortgaged ? t('mortgaged') : '' }, el('i'), el('span', {}, placeName(sq.k)), l?.houses ? el('b.hs', {}, l.houses === 5 ? mark('tower') : [String(l.houses), mark('house')]) : '');
 }
-// Every land of the city, as one player holds it: lands they don't own are gray. Choosing one opens
-// its card in the same window.
-function landsWindow(i) {
-  const g = state.game, box = el('.landlist');
-  const row = at => {
-    const mine = ownerOf(state.game, at) === i;
-    return el('button.landrow' + (mine ? '' : '.none'), { type: 'button', ariaLabel: `${placeName(board(g)[at].k)}, ${mine ? t('owned') : t('notOwned')}`, onclick: () => open(at) }, chip(at, 'span', mine));
-  };
-  const T = table, open = at => { T.refresh = () => open(at); box.replaceChildren(el('.details', {}, deed(at), deals(at)), el('button.btn', { type: 'button', onclick: show }, t('back'))); };
-  const show = () => { T.refresh = show; box.replaceChildren(...bySet(allLands(state.game)).map(([set, ats]) => el(`.arealist.c-${set}`, {}, el('small', {}, areaName(set)), ats.map(row)))); };
-  show();
-  const d = dialog(el('header.owner', {}, face(g.seats[i].id), el('h2', {}, tinted(seatName(i))), el('small.muted', {}, t('worth', { n: money(worth(g, i)) }))), box, close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
-  d.classList.add('wide');
-  d.addEventListener('close', () => { T.refresh = null; });
-}
-
 // ---- Trading -------------------------------------------------------------------
 const PASS_ICON = () => mark('key');
 // One side of an offer, as everyone sees it.
@@ -1289,7 +1273,6 @@ function drawTable() {
   drawDraft(T, g);
   drawStatus(T, g);
   playLands(T, g);
-  T.refresh?.();
   T.wasMissing = T.missing.length;
   drawInfo();
   askHost(T, T.missing);
