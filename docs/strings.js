@@ -41,7 +41,7 @@ export const STRINGS = {
     owe: 'You owe {to}', theyOwe: '{name} owes {to}', oweText: 'Tap your lands to sell or mortgage, or trade.', theyRaise: 'Raising cash', giveUp: 'Go bankrupt', giveUpSure: 'Go bankrupt?', giveUpText: 'You lose everything and are out of this game.', out: '{name} is bankrupt', isOut: 'Bankrupt',
     endText2: 'Pass when you are done', endTurn: 'Pass', theyEnd: 'Finishing up',
     pickTrade: 'Tap lands, yours or theirs', pickPartner: 'Tap a player or their land', pickBuild: 'Tap a land to build. Hold it to see its card', pickSell: 'Tap a land to sell a house. Hold it to see its card', pickMortgage: 'Tap to mortgage or unmortgage. Hold to see the card',
-    trade: 'Trade', youGive: 'You give', youGet: 'You get', send: 'Send offer', accept: 'Accept', decline: 'Decline', change: 'Counter', takeBack: 'Take back', offerTo: '{from} offers {to} a trade', waitAnswer: 'Waiting for {name}', traded: '{from} and {to} traded', cash: 'Cash', remove: 'Remove {what}',
+    trade: 'Trade', youGive: 'You give', youGet: 'You get', send: 'Send offer', accept: 'Accept', decline: 'Decline', change: 'Counter', takeBack: 'Take back', offerTo: '{from} offers {to} a trade', waitAnswer: 'Waiting for {name}', traded: '{from} and {to} traded', noDeal: '{to} turned down {from}’s offer', tookBack: '{from} took the offer back', lateDeal: '{to} didn’t answer in time', cash: 'Cash', remove: 'Remove {what}',
     waiting: 'Waiting for {names} to rejoin', waitTitle: 'Waiting for players to rejoin', waitText: 'Play resumes when everyone is back.',
     youWin: 'You win', wins: '{name} wins', winText: 'Everyone else is bankrupt', playAgain: 'Play again', backToRoom: 'Back to room', seeBoard: 'See the board', result: 'Result', waitAgain: 'Waiting for the host to start again.', 
 
@@ -168,12 +168,12 @@ export const STRINGS = {
     },
     changeLog: 'Change log',
     changes: {
-      '2026-12-23': ['Small screens: hold a player to see their lands', 'More room on iPhones: swipe up to hide the address bar', 'Full screen button', 'Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
+      '2026-12-23': ['Trades and bankruptcies play out for everyone', 'The dice roll by themselves', 'Small screens: hold a player to see their lands', 'More room on iPhones: swipe up to hide the address bar', 'Full screen button', 'Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
       '2026-12-22': ['Land only board with landmarks', 'Build, sell and mortgage on the board', 'Trades by tapping lands', 'Eight city boards', 'First version'],
     },
     rules: [
       ['Goal', 'Be the last player who is not bankrupt.'],
-      ['Your turn', 'Tap the dice and move. Doubles give another roll, but the third in a row sends you to jail. You collect cash every time you pass Go. Your turn ends when you press Pass.'],
+      ['Your turn', 'Tap the dice, or they roll by themselves after a moment. Doubles give another roll, but the third in a row sends you to jail. You collect cash every time you pass Go. Your turn ends when you press Pass.'],
       ['Land', 'Buy a free land when you stop on it, or bid for it in an auction. The host chooses which. Stop on someone else\u2019s land and you pay rent.'],
       ['Areas', 'Each color is an area of the city. Own all of it to double the empty rent and to build houses, evenly across its lands. After four houses comes a tower.'],
       ['Stations and utilities', 'Stations charge more for each one you own. A utility charges 4 times the dice, 10 times if you own two, and 16 times with three.'],

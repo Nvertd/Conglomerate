@@ -38,7 +38,7 @@ export default {
   owe: 'Debes a {to}', theyOwe: '{name} debe a {to}', oweText: 'Toca tus terrenos para vender o hipotecar, o haz un trato.', theyRaise: 'Reuniendo dinero', giveUp: 'Declarar bancarrota', giveUpSure: '¿Declarar bancarrota?', giveUpText: 'Lo pierdes todo y quedas fuera de la partida.', out: '{name} está en bancarrota', isOut: 'Bancarrota',
   endText2: 'Pasa cuando termines', endTurn: 'Pasar', theyEnd: 'Terminando',
   pickTrade: 'Toca terrenos, tuyos o de otros', pickPartner: 'Toca a un jugador o su terreno', pickBuild: 'Toca para construir. Mantén pulsado para ver la carta', pickSell: 'Toca para vender una casa. Mantén pulsado para ver la carta', pickMortgage: 'Toca para hipotecar o levantarla. Mantén pulsado para ver la carta',
-  trade: 'Trato', youGive: 'Das', youGet: 'Recibes', send: 'Enviar oferta', accept: 'Aceptar', decline: 'Rechazar', change: 'Contraoferta', takeBack: 'Retirar', offerTo: '{from} ofrece un trato a {to}', waitAnswer: 'Esperando a {name}', traded: '{from} y {to} cerraron un trato', cash: 'Dinero', remove: 'Quitar {what}',
+  trade: 'Trato', youGive: 'Das', youGet: 'Recibes', send: 'Enviar oferta', accept: 'Aceptar', decline: 'Rechazar', change: 'Contraoferta', takeBack: 'Retirar', offerTo: '{from} ofrece un trato a {to}', waitAnswer: 'Esperando a {name}', traded: '{from} y {to} cerraron un trato', noDeal: '{to} rechazó la oferta de {from}', tookBack: '{from} retiró la oferta', lateDeal: '{to} no respondió a tiempo', cash: 'Dinero', remove: 'Quitar {what}',
   waiting: 'Esperando a que vuelva {names}', waitTitle: 'Esperando a que vuelvan los jugadores', waitText: 'La partida sigue cuando vuelvan todos.',
   youWin: 'Has ganado', wins: 'Gana {name}', winText: 'Todos los demás están en bancarrota', playAgain: 'Jugar otra vez', backToRoom: 'Volver a la sala', seeBoard: 'Ver el tablero', result: 'Resultado', waitAgain: 'Esperando a que el anfitrión empiece otra vez.', 
 
@@ -164,12 +164,12 @@ export default {
   },
   changeLog: 'Novedades',
   changes: {
-    '2026-12-23': ['Pantallas pequeñas: mantén pulsado a un jugador para ver sus terrenos', 'Más espacio en iPhone: desliza hacia arriba para ocultar la barra de direcciones', 'Botón de pantalla completa', 'Los bots gastan su dinero con más cabeza', 'Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
+    '2026-12-23': ['Tratos y bancarrotas animados para todos', 'Los dados se tiran solos', 'Pantallas pequeñas: mantén pulsado a un jugador para ver sus terrenos', 'Más espacio en iPhone: desliza hacia arriba para ocultar la barra de direcciones', 'Botón de pantalla completa', 'Los bots gastan su dinero con más cabeza', 'Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
     '2026-12-22': ['Monumentos en el tablero Solo terrenos', 'Construir, vender e hipotecar en el tablero', 'Tratos tocando los terrenos', 'Ocho tableros, uno por ciudad', 'Primera versión'],
   },
   rules: [
     ['Objetivo', 'Sé la última persona que no esté en bancarrota.'],
-    ['Tu turno', 'Toca los dados y avanza. Con dobles tiras otra vez, pero a la tercera seguida vas a la cárcel. Cobras cada vez que pasas por la Salida. Tu turno termina cuando pulsas Pasar.'],
+    ['Tu turno', 'Toca los dados, o se tiran solos tras un momento. Con dobles tiras otra vez, pero a la tercera seguida vas a la cárcel. Cobras cada vez que pasas por la Salida. Tu turno termina cuando pulsas Pasar.'],
     ['Terrenos', 'Compra un terreno libre al caer en él, o puja en una subasta. El anfitrión elige cuál. Si caes en el terreno de otra persona, pagas alquiler.'],
     ['Zonas', 'Cada color es una zona de la ciudad. Con la zona entera se duplica el alquiler vacío y puedes construir casas, repartidas por igual. Después de cuatro casas viene una torre.'],
     ['Estaciones y servicios', 'Las estaciones cobran más cuantas más tengas. Un servicio cobra 4 veces los dados, 10 veces si tienes dos y 16 veces con tres.'],

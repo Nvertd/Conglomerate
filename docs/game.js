@@ -226,8 +226,7 @@ export function act(g, i, msg, rnd = chance) {
       return true;
     case 'decline': // by the one asked, or taken back by the one who asked
       if (g.phase !== 'trade' || (!mine && g.trade.from !== i)) return false;
-      g.phase = g.trade.back;
-      g.trade = null;
+      noDeal(g, mine ? 'no' : 'back');
       return true;
   }
   return false;
@@ -241,7 +240,7 @@ export function advance(g) {
     case 'card': return applyCard(g);
     case 'pay': return settle(g);
     case 'auction': return closeAuction(g);
-    case 'trade': g.phase = g.trade.back; g.trade = null; return;
+    case 'trade': return noDeal(g, 'late');
     case 'traded': {
       const { back } = g.now;
       if (back === 'debt') settle(g); else g.phase = back;
@@ -331,6 +330,8 @@ function charge(g, debts, why, then = 'proceed') {
   settle(g);
 }
 function settle(g) {
+  const left = alive(g);
+  if (left.length === 1) { g.winner = left[0]; g.debts = []; g.phase = 'over'; return; }
   const gone = i => i !== null && g.seats[i].out;
   g.debts = g.debts.filter(d => !gone(d.from) && !gone(d.to));
   const moves = [];
@@ -344,7 +345,11 @@ function settle(g) {
     g.now = { t: why, moves, at: g.seats[g.turn].at };
   }
   if (moves.length) g.phase = 'pay';
-  else if (g.debts.length) g.phase = 'debt';
+  else if (g.debts.length) {
+    // Bankrupt at once when even selling and mortgaging everything would not be enough.
+    const { from, n } = g.debts[0];
+    if (raisable(g, from) < n) bankrupt(g, from); else g.phase = 'debt';
+  }
   else {
     const then = g.then;
     g.then = null;
@@ -363,7 +368,7 @@ function take(g, i, at, n) {
   g.phase = 'pay';
 }
 function bankrupt(g, i) {
-  const s = g.seats[i], to = g.debts[0].to, lands = landsOf(g, i);
+  const s = g.seats[i], { to, n } = g.debts[0], lands = landsOf(g, i);
   for (const at of lands) {
     const l = g.lands[at];
     if (l.houses) { s.cash += l.houses * board(g)[at].build / 2; if (l.houses === 5) g.towers++; else g.houses += l.houses; l.houses = 0; }
@@ -376,9 +381,8 @@ function bankrupt(g, i) {
   s.cash = 0;
   s.jail = 0;
   s.out = 1 + g.seats.filter(x => x.out).length;
-  g.now = { t: 'out', who: i, to, moves };
-  const left = alive(g);
-  if (left.length === 1) { g.winner = left[0]; g.debts = []; g.phase = 'over'; } else g.phase = 'pay';
+  g.now = { t: 'out', who: i, to, n, moves };
+  g.phase = 'pay'; // settle() ends the game after this when one player is left
 }
 
 // ---- Auctions and trades -------------------------------------------------------
@@ -418,6 +422,14 @@ function swap(g) {
     for (const at of x.lands) g.lands[at].owner = b;
   }
   g.now = { t: 'trade', from, to, give, get, back, moves: [[from, to, give.cash], [to, from, get.cash]].filter(m => m[2]) };
+  g.trade = null;
+  g.phase = 'traded';
+}
+
+// why: 'no' turned down, 'back' taken back, 'late' not answered in time.
+function noDeal(g, why) {
+  const { from, to, back } = g.trade;
+  g.now = { t: 'noDeal', from, to, why, back };
   g.trade = null;
   g.phase = 'traded';
 }

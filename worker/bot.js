@@ -19,6 +19,7 @@ export const newMind = style => ({ style, asked: -9, refused: {}, nerve: +(Math.
 const LAND = .028; // how often a visitor's turn ends on a given square
 const FAIR = 25;   // what a trade must bring to be worth the trouble
 const PUSH = .65;  // how much of a land's worth to a rival a bot makes them pay
+const JAILED = .6; // a bot stays in jail while its cash is less than this share of the worst rent
 const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60, 160], sight: [0, 20, 90, 220] };
 
 // What owning a whole area adds to the price of its lands: rent with three houses for the rest of
@@ -146,7 +147,11 @@ export function think(g, i, traits, mind = newMind()) {
     }
     return h;
   };
-  const gain = (h, x) => change(h, i) - envy * Math.max(0, change(h, x)) - short(h.seats[i].cash) + short(s.cash);
+  // x: who gains. y: who grudges it. Completing a color for the other side without one
+  // in return costs dearly later, the more so if they have the cash to build at once.
+  const full = (h, x) => SETS.filter(set => b.some(sq => sq.set === set && sq.t === 'street') && members(h, set).every(at => ownerOf(h, at) === x)).length;
+  const grudge = (h, x, y) => (full(h, x) > full(g, x) && full(h, y) <= full(g, y) ? envy + .4 * Math.min(1, L.sight) * Math.min(1, h.seats[x].cash / 1200) : envy) * Math.max(0, change(h, x));
+  const gain = (h, x) => change(h, i) - grudge(h, x, i) - short(h.seats[i].cash) + short(s.cash);
   if (g.phase === 'trade') {
     const { from, give, get, replies } = g.trade, h = deal(from, i, give, get);
     const mine = gain(h, from) + (give.passes - get.passes) * 40;
@@ -185,8 +190,8 @@ export function think(g, i, traits, mind = newMind()) {
     if (offer) { mind.refused[offer.sig] = g.round; return say(offer.move, 1800); }
   }
   if (s.jail) {
-    const free = b.filter((sq, at) => sq.set && ownerOf(g, at) === null).length, risky = danger(g, i) > 260;
-    const out = L.sight < .25 ? Math.random() < .5 : free > 5 || !risky;
+    const free = b.filter((sq, at) => sq.set && ownerOf(g, at) === null).length, worst = Math.max(0, ...Object.keys(g.lands).filter(at => g.lands[at].owner !== i).map(at => rentAt(g, at))), risky = danger(g, i) > 260 || worst * JAILED > s.cash;
+    const out = L.sight < .25 ? Math.random() < .5 : !risky || (free > 5 && worst * JAILED <= s.cash);
     if (out && s.passes.length) return say({ t: 'pass' }, 900);
     if (out && s.cash - BAIL >= Math.min(keep, 150)) return say({ t: 'bail' }, 900);
   }
@@ -206,7 +211,7 @@ export function think(g, i, traits, mind = newMind()) {
         const sig = `${o}:${get}:${give}`;
         if (g.round - (mind.refused[sig] ?? -99) < 8) continue;
         const bare = deal(i, o, { cash: 0, lands: give }, { cash: 0, lands: get });
-        const theirs = change(bare, o) - envy * Math.max(0, change(bare, i)), pay = Math.ceil((FAIR * 2 - theirs) / 10) * 10; // what makes them happy
+        const theirs = change(bare, o) - grudge(bare, i, o), pay = Math.ceil((FAIR * 2 - theirs) / 10) * 10; // what makes them happy
         if (pay > s.cash || -pay > g.seats[o].cash * .8) continue;
         const cash = pay >= 0 ? pay : Math.ceil(pay * .6 / 10) * 10; // leaves them some of the surplus
         const sides = [{ cash: Math.max(0, cash), lands: give }, { cash: Math.max(0, -cash), lands: get }];

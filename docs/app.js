@@ -5,7 +5,7 @@ import { randomName } from './names.js';
 import { TRAITS, LEVELS, TOP, levelOf } from './traits.js';
 import { ICONS } from './icons.js';
 import { GAMES_URL, REPORT_REPO, LOG_BRANCH } from './config.js';
-import { cleanName, NAME_MAX, ROLL_MS, FLY_MS, CARD_MS, walkMs } from './room.js';
+import { cleanName, NAME_MAX, ROLL_MS, FLY_MS, CARD_MS, OUT_MS, walkMs } from './room.js';
 import { keepBarShrunk, barShowing } from './addressbar.js';
 import qrcode from './vendor/qrcode.js';
 
@@ -655,7 +655,7 @@ const spot = at => {
 function buildTable(g) {
   const T = { no: g.no, step: null, people: [], squares: [], tokens: [], look: null, hover: null, mode: null, draft: null, lands: null, timers: new Set() }, squares = board(g);
   T.after = (ms, fn) => { const id = setTimeout(() => { T.timers.delete(id); if (table === T) fn(); }, ms); T.timers.add(id); };
-  T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearTimeout(T.asking); T.closeTip?.(); T.sizes?.disconnect(); };
+  T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearInterval(T.auto); clearTimeout(T.asking); T.closeTip?.(); T.sizes?.disconnect(); };
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
   T.mine = mineAt;
   T.squares = squares.map((sq, at) => {
@@ -880,6 +880,8 @@ const unlook = () => { if (table?.look) { table.look = null; drawInfo(); } };
 document.addEventListener('click', e => { if (e.target.isConnected && !aboutAt(e) && !table?.info.contains(e.target)) unlook(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { unlook(); if (table?.mode) setMode(null); } });
 addEventListener('resize', () => { if (table) { fit(table); drawInfo(); } });
+// The keyboard may have moved the page. addressbar.js puts it back after a scroll, so it hears one.
+document.addEventListener('focusout', e => { if (e.target.matches?.('.field')) setTimeout(() => dispatchEvent(new Event('scroll')), 300); });
 function drawInfo() {
   const T = table, about = T.look ?? T.hover;
   T.info.hidden = !about;
@@ -1175,8 +1177,7 @@ function drawMid(T, g, myTurn) {
     }
     case 'pay': case 'traded': {
       const { t: kind, moves } = g.now, [from, to, n] = moves?.[0] ?? [null, null, 0];
-      if (g.phase === 'traded') { say(t('traded', { from: seatName(g.now.from), to: seatName(g.now.to) })); show = [el('.offerbox', {}, tradeSide(g.now.from, g.now.give), tradeSide(g.now.to, g.now.get))]; break; }
-      if (kind === 'out') { say(t('out', { name: seatName(g.now.who) })); show = [el('.payline', {}, face(g.seats[g.now.who].id))]; break; }
+      if (g.phase === 'traded' || kind === 'out') { say(''); break; } // drawNews shows it
       const many = moves.length > 1;
       say(kind === 'buy' ? t('bought', { name: seatName(from), place: placeName(board(g)[g.now.at].k) }) : kind === 'go' ? t('lap', { name: seatName(to) })
         : many ? t(moves[0][1] === moves[1][1] ? 'split' : 'splits', { name: seatName(moves[0][1] === moves[1][1] ? to : from) }) : from === null ? t('gets', { name: seatName(to) }) : t('paid', { from: seatName(from), to: seatName(to) }));
@@ -1280,7 +1281,7 @@ function drawTable() {
     // Where even that is too long, start at the board, which stands last on narrow screens.
     if (narrow.matches) { const page = root.classList.contains('barroom') ? T.view : root; page.scrollTop = page.scrollHeight; }
     // Letters that load late, or a mark beside a name, can change the height.
-    T.sizes = new ResizeObserver(() => fit(T));
+    T.sizes = new ResizeObserver(() => requestAnimationFrame(() => { if (table === T) fit(T); }));
     T.sizes.observe(T.people[0].root.parentNode);
   }
   const flowing = moved && !first && ['pay', 'traded'].includes(g.phase) && g.now.moves;
@@ -1297,8 +1298,69 @@ function drawTable() {
   playLands(T, g);
   T.wasMissing = T.missing.length;
   drawInfo();
+  drawNews(T, g);
+  autoRoll(T, g, myTurn);
   askHost(T, T.missing);
   drawResult(T, g, over);
+}
+
+// The dice roll by themselves soon after a turn begins. Not in jail, where there is a choice to make, and the
+// time only runs while the player isn't busy with something else.
+const AUTO_MS = 800;
+function autoRoll(T, g, myTurn) {
+  clearInterval(T.auto);
+  if (!myTurn || g.phase !== 'roll' || g.seats[g.turn].jail) return;
+  let since = Date.now();
+  T.auto = setInterval(() => {
+    if (T.mode || T.draft || T.look || holding || pressed || document.querySelector('dialog[open], .swipetip, .menu')) since = Date.now();
+    else if (Date.now() - since >= AUTO_MS) { clearInterval(T.auto); act({ t: 'roll' }); }
+  }, 50);
+}
+
+// News for everyone, in a window that leaves by itself: a bankruptcy, a trade, or an offer that came to nothing.
+const noDealText = ({ from, to, why }) => t({ no: 'noDeal', back: 'tookBack', late: 'lateDeal' }[why], { from: seatName(from), to: seatName(to) });
+function drawNews(T, g) {
+  const out = g.phase === 'pay' && g.now.t === 'out', step = !T.missing.length && (out || g.phase === 'traded') ? state.step : null;
+  if (T.newsStep === step) return;
+  T.newsStep = step;
+  T.news?.remove();
+  T.news = null;
+  if (step === null) return;
+  const { now } = g, close = ms => T.after(ms, () => T.news?.classList.add('gone'));
+  if (out) {
+    T.news = el('.news.broke', { role: 'status' }, el('.ruin', {}, face(g.seats[now.who].id), el('b.verdict', {}, t('isOut')), Array.from({ length: 9 }, (_, i) => {
+      const bill = el('i.loose', { ariaHidden: 'true' }, '$');
+      bill.style.cssText = `left: ${6 + i * 11}%; --turn: ${(i % 2 ? 1 : -1) * (40 + i * 17 % 60)}deg; animation-delay: ${i * 7 % 9 * 60}ms`;
+      return bill;
+    })), el('h2', {}, tinted(t('out', { name: seatName(now.who) }))), el('p.muted', {}, tinted(t('theyOwe', { name: seatName(now.who), to: seatName(now.to) })), ` (${money(now.n)})`));
+    close(OUT_MS);
+  } else if (now.t === 'noDeal') {
+    T.news = el('.news', { role: 'status' }, el('.faces', {}, face(g.seats[now.from].id), mark('cross'), face(g.seats[now.to].id)), el('h2', {}, tinted(noDealText(now))));
+  } else {
+    const cards = [], half = (i, to, x) => el('.half', {}, el('.wperson', {}, face(g.seats[i].id), el('span.pname', {}, nameOf(g.seats[i].id))),
+      x.cash ? el('b.sum', {}, money(x.cash)) : '', x.passes ? el('span.chip', {}, mark('key'), `${t('jailPass')} \u00d7${x.passes}`) : '',
+      el('.hand' + (x.lands.length > 4 ? '.many' : ''), {}, x.lands.map(at => { const c = tradeCard(board(g)[at]); cards.push([c, to]); return c; })));
+    T.news = el('.news.deal', { role: 'status' }, el('h2', {}, tinted(t('traded', { from: seatName(now.from), to: seatName(now.to) }))),
+      el('.halves', {}, half(now.from, now.to, now.give), mark('swap'), half(now.to, now.from, now.get)));
+    if (!still()) T.after(1000, () => cards.forEach(([c, to], k) => deliver(c, T.people[to].root, Math.min(k * 90, 500))));
+    close(2100);
+  }
+  if (!narrow.matches) T.news.style.left = middle(T.board)[0] + 'px'; // beside the players, not over them
+  T.view.append(T.news);
+}
+const tradeCard = sq => el(`.tcard.c-${sq.set}`, {}, el('span.band', {}, COLORS[sq.set] ? '' : mark(['station', 'sight'].includes(sq.t) ? sq.t : sq.k)), el('span.title', {}, placeName(sq.k)));
+// A card leaves the window and shrinks into the box of its new owner.
+function deliver(card, box, delay) {
+  const r = card.getBoundingClientRect(), [x, y] = middle(box), dx = x - r.left - r.width / 2, dy = y - r.top - r.height / 2, copy = card.cloneNode(true);
+  copy.classList.add('flying');
+  copy.style.cssText = `left: ${r.left}px; top: ${r.top}px; width: ${r.width}px; height: ${r.height}px`;
+  document.body.append(copy);
+  card.style.visibility = 'hidden';
+  copy.animate([{ transform: 'none' }, { transform: `translate(${dx * .15}px, ${dy * .15 - 26}px) scale(1.12)`, offset: .3 }, { transform: `translate(${dx}px, ${dy}px) scale(.35)`, opacity: 1, offset: .9 }, { transform: `translate(${dx}px, ${dy}px) scale(.2)`, opacity: 0 }],
+    { duration: 750, delay, easing: 'cubic-bezier(.45, .1, .3, 1)', fill: 'both' }).finished.finally(() => {
+    copy.remove();
+    box.animate([{ transform: 'none' }, { transform: 'scale(1.04)' }, { transform: 'none' }], 260);
+  });
 }
 
 function drawResult(T, g, over) {

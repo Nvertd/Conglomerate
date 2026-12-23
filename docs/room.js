@@ -5,7 +5,7 @@ import { randomName } from './names.js';
 
 // How long each step stays on screen.
 export const ROLL_MS = 700, HOP_MS = 150, FLY_MS = 480, GAP_MS = 200;
-export const PAY_MS = 1000, OUT_MS = 2200, CARD_MS = 3000, TRADED_MS = 1400;
+export const PAY_MS = 1000, OUT_MS = 1500, CARD_MS = 3000, TRADED_MS = 2600, NO_DEAL_MS = 1400;
 export const BID_MS = 5000, SOLD_MS = 700, OFFER_MS = 60000; // an auction, again from the start with each bid; nobody left to raise; answering a trade
 // A walk takes one hop per square, but never drags on.
 export const walkMs = now => (now.t === 'arrest' ? 900 : Math.min(Math.abs(now.n) * HOP_MS, 2400) + 250);
@@ -58,7 +58,7 @@ export class Room {
   log(text) {
     if (!this.debug) return;
     this.lines.push(`${((Date.now() - this.began) / 1000).toFixed(1)} ${text}`);
-    if (this.lines.length > 500) this.lines.shift();
+    if (this.lines.length > 700) this.lines.splice(this.lines.findIndex(x => !/ start p/.test(x)), 1); // how each game began stays
   }
 
   // Returns an error code, or null when the player is in.
@@ -245,7 +245,7 @@ export class Room {
       case 'moving': return walkMs(g.now);
       case 'card': return CARD_MS;
       case 'pay': return (g.now.t === 'out' ? OUT_MS : PAY_MS) + GAP_MS;
-      case 'traded': return TRADED_MS;
+      case 'traded': return g.now.t === 'noDeal' ? NO_DEAL_MS : TRADED_MS;
       case 'auction': return quiet(g) ? SOLD_MS : this.left(`${g.no} ${g.rolls} ${g.auction.at} ${g.auction.bids}`, BID_MS);
       case 'trade': return this.left(`${g.no} ${g.rolls} trade ${g.offers} ${g.trade.replies}`, OFFER_MS);
       default: return null;

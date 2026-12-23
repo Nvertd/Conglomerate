@@ -49,6 +49,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .btn:disabled { opacity: .45; cursor: default; transform: none; }
 .link { font-weight: 700; min-height: 44px; padding: 0 6px; text-underline-offset: 4px; }
 .link:hover { text-decoration: underline; }
+/* iPhones zoom in on a field with letters under 16px, and stay zoomed in. */
+.field.field { font-size: max(16px, 1rem); }
 .field { height: 44px; width: 100%; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
 .field::placeholder { color: var(--muted); font-weight: 500; }
 
@@ -200,7 +202,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .fan .title { font-size: .75rem; padding: 6px 2px 0; letter-spacing: -.01em; }
 /* Anything you can pick right now has a yellow border. */
 @keyframes ready { 0%, 100% { outline-color: var(--pick); } 50% { outline-color: color-mix(in srgb, var(--pick) 55%, var(--bg)); } }
-.card.pick, .dicebtn.pick { outline: 2.5px solid var(--pick); outline-offset: 1px; animation: ready 1.8s ease-in-out infinite; cursor: pointer; }
+.card.pick, .dicebtn.pick .die { outline: 2.5px solid var(--pick); outline-offset: 1px; animation: ready 1.8s ease-in-out infinite; cursor: pointer; }
 .sq, .mini { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .sq.pick { outline: none; cursor: pointer; }
 .sq.chosen.pick::before { content: ""; position: absolute; inset: 0; z-index: 1; border: 4px solid var(--pick); background: color-mix(in srgb, var(--pick) 25%, transparent); animation: none !important; }
@@ -265,6 +267,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .btn .mark { width: 18px; height: 18px; vertical-align: -4px; margin-inline-end: 6px; }
 .btn small { margin-inline-start: 6px; font-weight: 600; opacity: .8; }
 .prompt .card { width: 150px; height: 168px; }
+.dicebtn.pick { cursor: pointer; } .dicebtn.pick .die { outline-offset: -.5px; }
 .dicebtn { display: flex; gap: 10px; padding: 8px; border-radius: 16px; transition: transform .2s var(--ease); }
 .dicebtn:disabled { cursor: default; }
 .die { --d: 58px; width: var(--d); height: var(--d); padding: calc(var(--d) * .15); border-radius: calc(var(--d) * .23); background: var(--solid); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; }
@@ -294,7 +297,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .draft:empty, .drafting > .dicebtn, .drafting > .prompt, .drafting > .acts { display: none; }
 .draft { display: grid; justify-items: center; gap: 12px; width: min(100%, 400px); } .draft .offerbox { width: 100%; } .draft .row { justify-content: center; }
 .draft .tradeside { min-height: 108px; } .draft .chip .x { margin-inline-start: auto; padding-inline-start: 4px; color: var(--muted); }
-.draft .amount { gap: 4px; width: 100%; } .draft .amount .btn, .draft .amount .field { min-height: 34px; height: 34px; } .draft .amount .btn { width: 32px; background: var(--raise); } .draft .amount .field { width: 100%; font-size: .9375rem; }
+.draft .amount { gap: 4px; width: 100%; } .draft .amount .btn, .draft .amount .field { min-height: 34px; height: 34px; } .draft .amount .btn { width: 32px; background: var(--raise); } .draft .amount .field { width: 100%; }
 .adders { display: flex; flex-wrap: wrap; gap: 6px; } .add { min-height: 28px; padding: 0 9px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: .8125rem; font-weight: 700; } .add .mark { width: 15px; height: 15px; vertical-align: -3px; } .add:hover { color: var(--ink); }
 .nobody .avatar { background: none; border: 2px dashed var(--line); } .nobody .wperson { align-items: start; text-align: start; font-size: .875rem; line-height: 1.25; }
 .offerbox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 14px; max-width: 100%; max-height: 46cqh; overflow: auto; }
@@ -409,6 +412,29 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .waitfor { display: flex; align-items: center; gap: 10px; max-width: 100%; }
 .waitfor .avatar { --s: 36px; }
 .ask { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 8; width: min(400px, calc(100vw - 32px)); display: grid; justify-items: center; gap: 14px; padding: 24px; border-radius: 18px; background: var(--surface); text-align: center; box-shadow: 0 0 0 1.5px var(--line), 0 18px 60px #0009; }
+/* News for everyone: bankruptcies and trades. */
+.news { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 8; width: max-content; min-width: min(300px, calc(100vw - 32px)); max-width: min(440px, calc(100vw - 32px)); display: grid; justify-items: center; gap: 12px; padding: 22px 24px; border-radius: 18px; background: var(--surface); text-align: center; box-shadow: 0 0 0 1.5px var(--line), 0 18px 60px #0009; pointer-events: none; animation: pop .25s var(--ease); transition: opacity .15s; }
+.news.gone { opacity: 0; }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.85); } }
+.news h2 { font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.faces { display: flex; align-items: center; gap: 14px; } .faces .mark { width: 30px; height: 30px; color: var(--error); }
+.deal { width: min(440px, calc(100vw - 32px)); padding-inline: 16px; }
+.halves { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 8px; align-items: center; } .halves > .mark { width: 24px; height: 24px; color: var(--muted); }
+.half { align-self: start; display: grid; justify-items: center; gap: 8px; min-width: 0; } .half .avatar { --s: 32px; } .half .sum { font-size: 1.25rem; }
+.half .wperson { max-width: 100%; }
+.hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tcard { width: 74px; min-height: 84px; display: grid; grid-template-rows: 22px 1fr; overflow: hidden; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); font-size: .6875rem; font-weight: 700; line-height: 1.15; text-align: center; }
+.tcard .band { display: grid; place-items: center; background: var(--c); color: var(--on-c, #17181b); } .tcard .mark { width: 16px; height: 16px; }
+.tcard .title { align-self: center; min-width: 0; padding: 4px; overflow-wrap: anywhere; }
+.many .tcard { width: 58px; min-height: 60px; font-size: .5625rem; grid-template-rows: 14px 1fr; } .many .tcard .mark { width: 12px; height: 12px; }
+/* Bankrupt: the picture goes gray, a stamp lands on it and the last money blows away. */
+.ruin { position: relative; width: 220px; height: 118px; display: grid; place-items: center; overflow: hidden; }
+.ruin .avatar { --s: 92px; animation: ruin 1.2s var(--ease) both; }
+.verdict { position: absolute; padding: 4px 12px; border: 3px solid var(--error); border-radius: 8px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--error); font-size: 1.375rem; font-weight: 900; line-height: 1.2; white-space: nowrap; transform: rotate(-9deg); animation: verdict .4s .3s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.loose { position: absolute; top: 0; width: 26px; height: 15px; display: grid; place-items: center; border-radius: 3px; background: #3f9b5c; color: #fff; font: 800 .625rem/1 inherit; opacity: 0; animation: loose 1s ease-in; }
+@keyframes ruin { from { filter: none; } 30% { transform: rotate(-5deg); } 45% { transform: rotate(5deg); } 60% { transform: none; } to { filter: grayscale(1) brightness(.75); } }
+@keyframes verdict { from { opacity: 0; transform: rotate(-20deg) scale(2.6); } }
+@keyframes loose { 0% { opacity: 0; transform: translateY(-20px); } 20%, 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(125px) rotate(var(--turn)); } }
 
 /* ---- Dialogs, toast ---- */
 dialog { border: 0; border-radius: 18px; padding: 28px; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; color: var(--ink); background: var(--surface); }
@@ -489,7 +515,7 @@ dialog dt { font-weight: 800; }
   .prompt { gap: 8px; }
   .supply { gap: 2px; margin-top: 1px; font-size: .6875rem; } .supply > span { gap: 1px; padding: 1px 3px 1px 2px; border-radius: 4px; }
   .acts { gap: 4px; flex-wrap: nowrap; } .acts .btn { display: grid; justify-items: center; gap: 1px; min-width: 46px; min-height: 42px; padding: 3px 2px; font-size: .75rem; line-height: 1.15; } .acts .mark { width: 17px; height: 17px; margin: 0; }
-  .drafting .status b { display: none; } .draft { gap: 8px; } .draft .offerbox { gap: 6px; padding: 8px; max-height: 45cqh; } .draft .tradeside { min-height: 96px; } .draft .amount .btn { width: 26px; font-size: 1rem; } .draft .amount .field { padding: 0 2px; font-size: .8125rem; } .draft .row .btn { min-height: 40px; }
+  .drafting .status b { display: none; } .draft { gap: 8px; } .draft .offerbox { gap: 6px; padding: 8px; max-height: 45cqh; } .draft .tradeside { min-height: 96px; } .draft .amount .btn { width: 26px; font-size: 1rem; } .draft .amount .field { padding: 0 2px; } .draft .row .btn { min-height: 40px; }
   /* Wide and low, so that it fits on the board. */
   .details.window { width: min(336px, calc(100vw - 20px)); padding: 9px 11px; gap: 7px 10px; font-size: .8125rem; }
   .details.window:has(table) { grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); } .details.window > :not(table, dl) { grid-column: 1 / -1; }
@@ -526,6 +552,10 @@ dialog dt { font-weight: 800; }
   .idline { gap: 5px; min-height: 28px; }
   .lands { --h: 12px; gap: 3px; } .side.of2 .self .lands { --h: 18px; gap: 5px; } .side:not(.of2) .self .lands { --h: 12px; } .group { gap: 1.5px; } .mini { border-radius: 3px; }
   dialog { padding: 20px; }
+  /* The winner stands above the lands, so that all of it fits. */
+  .result { width: min(100%, 440px); min-width: 0; padding: 22px 18px 16px; }
+  .won { width: 100%; display: grid; justify-items: center; gap: 14px; }
+  .estate { width: 100%; justify-items: center; } .estate .lands { --h: 20px; width: 100%; gap: 4px; }
   .segment.cities button, .segment.even button { font-size: .875rem; padding: 0 4px; }
   .qr { width: 124px; }
   .share { gap: 8px; }

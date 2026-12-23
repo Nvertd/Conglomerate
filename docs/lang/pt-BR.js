@@ -38,7 +38,7 @@ export default {
   owe: 'Você deve a {to}', theyOwe: '{name} deve a {to}', oweText: 'Toque nos seus terrenos para vender ou hipotecar, ou faça uma troca.', theyRaise: 'Juntando dinheiro', giveUp: 'Declarar falência', giveUpSure: 'Declarar falência?', giveUpText: 'Você perde tudo e sai deste jogo.', out: '{name} faliu', isOut: 'Falência',
   endText2: 'Passe quando terminar', endTurn: 'Passar', theyEnd: 'Terminando',
   pickTrade: 'Toque em terrenos, seus ou de outros', pickPartner: 'Toque em um jogador ou terreno dele', pickBuild: 'Toque para construir. Segure para ver a carta', pickSell: 'Toque para vender uma casa. Segure para ver a carta', pickMortgage: 'Toque para hipotecar ou quitar. Segure para ver a carta',
-  trade: 'Trocar', youGive: 'Você dá', youGet: 'Você recebe', send: 'Enviar oferta', accept: 'Aceitar', decline: 'Recusar', change: 'Contrapor', takeBack: 'Retirar', offerTo: '{from} oferece uma troca a {to}', waitAnswer: 'Esperando {name}', traded: '{from} e {to} trocaram', cash: 'Dinheiro', remove: 'Remover {what}',
+  trade: 'Trocar', youGive: 'Você dá', youGet: 'Você recebe', send: 'Enviar oferta', accept: 'Aceitar', decline: 'Recusar', change: 'Contrapor', takeBack: 'Retirar', offerTo: '{from} oferece uma troca a {to}', waitAnswer: 'Esperando {name}', traded: '{from} e {to} trocaram', noDeal: '{to} recusou a oferta de {from}', tookBack: '{from} retirou a oferta', lateDeal: '{to} não respondeu a tempo', cash: 'Dinheiro', remove: 'Remover {what}',
   waiting: 'Esperando {names} voltar', waitTitle: 'Esperando os jogadores voltarem', waitText: 'O jogo continua quando todos voltarem.',
   youWin: 'Você venceu', wins: '{name} venceu', winText: 'Todos os outros faliram', playAgain: 'Jogar de novo', backToRoom: 'Voltar à sala', seeBoard: 'Ver o tabuleiro', result: 'Resultado', waitAgain: 'Esperando o anfitrião recomeçar.', 
 
@@ -164,12 +164,12 @@ export default {
   },
   changeLog: 'Novidades',
   changes: {
-    '2026-12-23': ['Telas pequenas: segure um jogador para ver seus terrenos', 'Mais espaço no iPhone: deslize para cima para ocultar a barra de endereço', 'Botão de tela cheia', 'Bots gastam o dinheiro com mais cuidado', 'Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
+    '2026-12-23': ['Trocas e falências animadas para todos', 'Os dados rolam sozinhos', 'Telas pequenas: segure um jogador para ver seus terrenos', 'Mais espaço no iPhone: deslize para cima para ocultar a barra de endereço', 'Botão de tela cheia', 'Bots gastam o dinheiro com mais cuidado', 'Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
     '2026-12-22': ['Pontos turísticos no tabuleiro Só terrenos', 'Construir, vender e hipotecar no tabuleiro', 'Trocas tocando nos terrenos', 'Oito tabuleiros, um por cidade', 'Primeira versão'],
   },
   rules: [
     ['Objetivo', 'Seja a última pessoa que não faliu.'],
-    ['Sua vez', 'Toque nos dados e ande. Uma dupla dá outra jogada, mas a terceira seguida leva você para a cadeia. Você recebe dinheiro sempre que passa pelo Início. Sua vez acaba quando você toca em Passar.'],
+    ['Sua vez', 'Toque nos dados, ou eles rolam sozinhos em instantes. Uma dupla dá outra jogada, mas a terceira seguida leva você para a cadeia. Você recebe dinheiro sempre que passa pelo Início. Sua vez acaba quando você toca em Passar.'],
     ['Terrenos', 'Compre um terreno livre ao parar nele, ou dê lances em um leilão. O anfitrião escolhe qual. Ao parar no terreno de outra pessoa, você paga aluguel.'],
     ['Áreas', 'Cada cor é uma área da cidade. Com a área inteira, o aluguel vazio dobra e você pode construir casas, por igual entre os terrenos. Depois de quatro casas vem uma torre.'],
     ['Estações e serviços', 'As estações cobram mais quanto mais você tiver. Um serviço cobra 4 vezes os dados, 10 vezes se você tiver dois e 16 vezes com três.'],

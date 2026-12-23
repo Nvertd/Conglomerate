@@ -163,20 +163,19 @@ test('building evenly, selling, mortgages and the supply', () => {
 
 test('debts, bankruptcy and the win', () => {
   let g = game(3); own(g, 1, 37, 39); g.lands[39].houses = 5; own(g, 0, 5, 6);
-  g.seats[0].at = 36; g.seats[0].cash = 300;
+  g.seats[0].at = 36; g.seats[0].cash = 1860;
   roll(g, 1, 2);
   assert.deepEqual([g.phase, G.actor(g)], ['debt', 0]);
   assert.ok(!G.act(g, 0, { t: 'roll' }));
   assert.ok(G.act(g, 0, { t: 'mortgage', at: 5 }));
   assert.ok(!G.act(g, 1, { t: 'quit' }));
   assert.ok(G.act(g, 0, { t: 'quit' }));
-  assert.deepEqual([cash(g)[0], cash(g)[1], G.ownerOf(g, 5), g.lands[5].mortgaged, g.seats[0].out], [0, 1900, 1, true, 1]);
+  assert.deepEqual([cash(g)[0], cash(g)[1], G.ownerOf(g, 5), g.lands[5].mortgaged, g.seats[0].out], [0, 3460, 1, true, 1]);
   settle(g); assert.deepEqual([g.turn, g.phase], [1, 'roll']);
   g.turn = 2; g.seats[2].at = 36; g.seats[2].cash = 10; roll(g, 1, 2);
-  assert.ok(G.act(g, 2, { t: 'quit' }));
-  assert.deepEqual([g.phase, g.winner], ['over', 1], 'shown at once');
+  assert.deepEqual([g.now.t, g.now.who, g.now.n, g.now.to, g.phase, g.winner], ['out', 2, 2000, 1, 'over', 1], 'out at once, there is no way to pay');
   g = game(3); own(g, 0, 39); g.lands[39].mortgaged = true; g.seats[0].cash = 50; g.seats[0].at = 1; roll(g, 1, 2);
-  assert.equal(g.phase, 'debt'); G.act(g, 0, { t: 'quit' }); settle(g);
+  assert.equal(g.seats[0].out, 1, 'a mortgaged land brings nothing');
   assert.equal(G.ownerOf(g, 39), null, 'back to the bank'); assert.equal(g.turn, 1);
   g = game(2); own(g, 1, 3); g.lands[3].houses = 4; own(g, 0, 39); g.seats[0].cash = 200; roll(g, 1, 2);
   G.act(g, 0, { t: 'mortgage', at: 39 }); assert.equal(g.phase, 'pay', 'pays by itself once there is enough'); settle(g);
@@ -221,7 +220,8 @@ test('trades', () => {
   settle(g);
   assert.deepEqual([cash(g), G.ownerOf(g, 3), g.phase, g.turn], [[1300, 1700, 1500], 0, 'roll', 0]);
   assert.ok(G.act(g, 0, { ...ask, get: { passes: 1 } })); assert.ok(G.act(g, 0, { t: 'decline' }));
-  for (let n = g.offers; n < G.MAX_OFFERS; n++) { assert.ok(G.act(g, 0, { ...ask, get: { passes: 1 } })); G.act(g, 1, { t: 'decline' }); }
+  assert.deepEqual([g.phase, g.now.t, g.now.why], ['traded', 'noDeal', 'back']); settle(g); assert.equal(g.phase, 'roll');
+  for (let n = g.offers; n < G.MAX_OFFERS; n++) { assert.ok(G.act(g, 0, { ...ask, get: { passes: 1 } })); G.act(g, 1, { t: 'decline' }); settle(g); }
   assert.ok(!G.act(g, 0, { ...ask, get: { passes: 1 } }), 'a few offers per turn');
 });
 
