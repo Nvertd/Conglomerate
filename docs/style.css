@@ -28,7 +28,7 @@
 :root:lang(zh-Hant), :root:lang(ja) { line-break: strict; }
 :root:lang(ja) :is(p, dd, h2, small, .nm) { word-break: auto-phrase; }
 *, *::before, *::after { box-sizing: border-box; }
-* { margin: 0; }
+* { margin: 0; touch-action: manipulation; } /* no zoom on a double tap; scrolling and pinching still work */
 [hidden] { display: none !important; }
 body { min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; color: inherit; }
