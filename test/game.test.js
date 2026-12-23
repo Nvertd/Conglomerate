@@ -7,6 +7,7 @@ import { FIRST, SECOND, randomName } from '../docs/names.js';
 import { STRINGS, LANGUAGES, matchLanguage, loadLanguage } from '../docs/strings.js';
 import { LEVELS, TRAITS, levelOf } from '../docs/traits.js';
 import { think, newMind, STYLES } from '../worker/bot.js';
+import { CHANGES } from '../docs/changes.js';
 import { stamped } from '../stamp.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -401,6 +402,14 @@ test('one person and bots play whole games at every level and with odd traits', 
 test('names', () => {
   for (const a of FIRST) for (const b of SECOND) assert.equal(cleanName(a + b), a + b);
   assert.match(randomName(), /^[A-Za-z]{4,12}$/);
+});
+test('change log: newest first, and complete in every language', () => {
+  const dates = CHANGES.map(c => c.date);
+  assert.deepEqual(dates, [...new Set(dates)].sort().reverse());
+  for (const x of CHANGES.flatMap(c => c.items)) {
+    for (const tag of Object.keys(LANGUAGES)) assert.ok(x[tag], x.en + ' ' + tag);
+    assert.match(x.build, /^[0-9a-f]{7}$/, x.en + ': run `npm run stamp`');
+  }
 });
 test('every language has every text, with the same blanks', async () => {
   await Promise.all(Object.keys(LANGUAGES).map(loadLanguage));

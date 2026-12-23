@@ -30,6 +30,7 @@ Durable Object per room rolls the dice and checks every move.
 | `docs/debuglog.js` | Debug mode's log entries and the files made from them |
 | `docs/addressbar.js` | Keeps the address bar small on iPhones while playing |
 | `docs/strings.js` | English text and the choice of language |
+| `docs/changes.js` | The change log behind the icon beside the build number: add what players would notice, with build `'new'` |
 | `docs/lang/` | The other languages, one file each, loaded when needed |
 | `docs/traits.js` | What makes a bot good or bad, and the five levels |
 | `worker/bot.js` | How the bots choose their moves |
@@ -39,7 +40,7 @@ Durable Object per room rolls the dice and checks every move.
     npm install
     npm run dev      # play locally, one tab per player
     npm test
-    npm run stamp    # after every change in docs/, sets the build tag
+    npm run stamp    # after every change in docs/, sets the build tag, also of 'new' change log entries
 
 **Debug mode** (a switch when creating a room) records moves, connections and errors without names.
 The host opens **Debug log** in the room, at the table or on the win screen. A new entry begins after a game

@@ -8,6 +8,7 @@ import { GAMES_URL, REPORT_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, ROLL_MS, FLY_MS, CARD_MS, OUT_MS, walkMs } from './room.js';
 import { entryName, logFile, githubLink } from './debuglog.js';
 import { keepBarShrunk, barShowing } from './addressbar.js';
+import { CHANGES } from './changes.js';
 import './tips.js';
 import qrcode from './vendor/qrcode.js';
 
@@ -244,10 +245,16 @@ function howTo() {
 // out or joined together.
 function changeLog() {
   const day = new Intl.DateTimeFormat(language(), { year: 'numeric', month: language() === 'en' ? 'short' : 'numeric', day: 'numeric', timeZone: 'UTC' });
-  dialog(el('h2', {}, t('changeLog')), el('ol.changes', { tabIndex: 0 }, Object.entries(t('changes')).flatMap(([date, list]) =>
-    list.map((x, i) => el('li', {}, el('time', { dateTime: date }, i ? '' : day.format(new Date(date))), el('i'), el('span', {}, x))))),
+  let shown;
+  dialog(el('h2', {}, t('changeLog')), el('ol.changes', { tabIndex: 0 }, CHANGES.flatMap(c => c.items.map((x, i) => {
+    const same = shown === (shown = x.build); // a build is named once, on its first entry
+    return el('li', {}, el('.when', {}, !i && el('time', { dateTime: c.date }, day.format(new Date(c.date))), !same && el('small', {}, x.build)), el('i'), el('span', {}, x[language()]));
+  }))),
   close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
+// The build number, wherever it shows, with the change log beside it.
+const buildLine = (text = `build ${BUILD}`) => el('.build', {}, el('small.muted', {}, text),
+  el('button.logbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: e => { e.currentTarget.closest('dialog')?.close(); changeLog(); } }, icon(HISTORY)));
 
 // ---- Identity: survives reloads, but separate tabs are separate players -----
 let mySlot = 'x';
@@ -328,7 +335,7 @@ function connecting() {
   const more = el('details', {}, el('summary', {}, t('details')), log);
   const copy = el('button.btn', { onclick: copyReport }, t('copyReport')), send = sendButton('.primary'), privacy = el('small.muted', {}, t('reportNote'));
   screen(el('.home', {}, el('div.homebox', {}, el('h2', {}, t('connecting')), el('ol.steps', {}, steps), why, tries, more,
-    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), privacy, el('small.muted', {}, `v${VERSION} \u00b7 ${BUILD}`))));
+    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), privacy, buildLine(`v${VERSION} \u00b7 ${BUILD}`))));
   let best = 0; // the furthest any attempt got says most about the cause
   const paint = () => {
     if (!log.isConnected) { clearInterval(tick); trace.onChange = null; return; }
@@ -389,9 +396,8 @@ function settings() {
   const option = (path, label, run, cls = '') => close => el('button.btn.option' + cls, { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
   const d = dialog(el('h2', {}, t('settings')), close => el('.options', {},
     option(SIGNAL, t('connInfo'), connInfo)(close),
-    option(HISTORY, t('changeLog'), changeLog)(close),
     state.you === state.host && state.game && state.game.phase !== 'over' && option(STOP, t('endGame'), endGame)(close),
-    option(EXIT, t('leave'), leave, '.danger')(close)), el('small.muted.build', {}, `build ${BUILD}`),
+    option(EXIT, t('leave'), leave, '.danger')(close)), buildLine(),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
   d.classList.add('settings');
   const ring = el('span.countdown', { ariaHidden: 'true' });
@@ -530,7 +536,7 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, fullButton(), languageButton(), themeButton()), el('.corner.low', {}, el('button.link.iconbtn.logbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: changeLog }, icon(HISTORY))), el('div.homebox.split', {},
+  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, fullButton(), languageButton(), themeButton()), el('div.homebox.split', {},
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [1, 32, 39].map(at => landCard(BOARDS.classic[at], 'div'))), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
@@ -539,7 +545,7 @@ function home(error) {
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
         : [create, debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
-      el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`)))));
+      el('button.btn', { onclick: howTo }, t('howTo'))), buildLine()))));
   if (back) watchBack(back, last, until, () => create.classList.add('primary'));
 }
 

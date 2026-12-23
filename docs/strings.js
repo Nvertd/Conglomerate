@@ -167,10 +167,6 @@ export const STRINGS = {
       },
     },
     changeLog: 'Change log',
-    changes: {
-      '2026-12-23': ['Trades and bankruptcies play out for everyone', 'The dice roll by themselves', 'Small screens: hold a player to see their lands', 'More room on iPhones: swipe up to hide the address bar', 'Full screen button', 'Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
-      '2026-12-22': ['Land only board with landmarks', 'Build, sell and mortgage on the board', 'Trades by tapping lands', 'Eight city boards', 'First version'],
-    },
     rules: [
       ['Goal', 'Be the last player who is not bankrupt.'],
       ['Your turn', 'Tap the dice, or they roll by themselves after a moment. Doubles give another roll, but the third in a row sends you to jail. You collect cash every time you pass Go. Your turn ends when you press Pass.'],

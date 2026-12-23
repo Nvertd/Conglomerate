@@ -163,10 +163,6 @@ export default {
     },
   },
   changeLog: 'Novedades',
-  changes: {
-    '2026-12-23': ['Tratos y bancarrotas animados para todos', 'Los dados se tiran solos', 'Pantallas pequeñas: mantén pulsado a un jugador para ver sus terrenos', 'Más espacio en iPhone: desliza hacia arriba para ocultar la barra de direcciones', 'Botón de pantalla completa', 'Los bots gastan su dinero con más cabeza', 'Siete idiomas', 'Los iconos ya no tapan las casas', 'Precio y alquiler propios en cada calle'],
-    '2026-12-22': ['Monumentos en el tablero Solo terrenos', 'Construir, vender e hipotecar en el tablero', 'Tratos tocando los terrenos', 'Ocho tableros, uno por ciudad', 'Primera versión'],
-  },
   rules: [
     ['Objetivo', 'Sé la última persona que no esté en bancarrota.'],
     ['Tu turno', 'Toca los dados, o se tiran solos tras un momento. Con dobles tiras otra vez, pero a la tercera seguida vas a la cárcel. Cobras cada vez que pasas por la Salida. Tu turno termina cuando pulsas Pasar.'],

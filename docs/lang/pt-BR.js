@@ -163,10 +163,6 @@ export default {
     },
   },
   changeLog: 'Novidades',
-  changes: {
-    '2026-12-23': ['Trocas e falências animadas para todos', 'Os dados rolam sozinhos', 'Telas pequenas: segure um jogador para ver seus terrenos', 'Mais espaço no iPhone: deslize para cima para ocultar a barra de endereço', 'Botão de tela cheia', 'Bots gastam o dinheiro com mais cuidado', 'Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
-    '2026-12-22': ['Pontos turísticos no tabuleiro Só terrenos', 'Construir, vender e hipotecar no tabuleiro', 'Trocas tocando nos terrenos', 'Oito tabuleiros, um por cidade', 'Primeira versão'],
-  },
   rules: [
     ['Objetivo', 'Seja a última pessoa que não faliu.'],
     ['Sua vez', 'Toque nos dados, ou eles rolam sozinhos em instantes. Uma dupla dá outra jogada, mas a terceira seguida leva você para a cadeia. Você recebe dinheiro sempre que passa pelo Início. Sua vez acaba quando você toca em Passar.'],
