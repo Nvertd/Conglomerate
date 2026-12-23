@@ -160,31 +160,53 @@ export function think(g, i, traits, mind = newMind()) {
     return h;
   };
   // x: who gains. y: who grudges it. Completing a color for the other side without one
-  // in return costs dearly later, the more so if they have the cash to build at once.
+  // in return costs dearly later, the more so if they have the cash to build. Pay for the next laps counts
+  // as cash, since a player who is broke today still builds a little later.
   const full = (h, x) => SETS.filter(set => b.some(sq => sq.set === set && sq.t === 'street') && members(h, set).every(at => ownerOf(h, at) === x)).length;
-  const grudge = (h, x, y) => (full(h, x) > full(g, x) && full(h, y) <= full(g, y) ? envy + .4 * Math.min(1, L.sight) * Math.min(1, h.seats[x].cash / 1200) : envy) * Math.max(0, change(h, x));
+  const grudge = (h, x, y) => {
+    if (full(h, x) <= full(g, x) || full(h, y) > full(g, y)) return envy * Math.max(0, change(h, x));
+    const soon = z => { const c = copy(z); c.seats[x].cash += 2 * g.salary; return standing(c, x, L.sight, fond); };
+    return (envy + .4 * Math.min(1, L.sight) * Math.min(1, (h.seats[x].cash + 2 * g.salary) / 1200)) * Math.max(0, soon(h) - soon(g));
+  };
   const worth = (h, x) => change(h, i) - grudge(h, x, i) - short(h.seats[i].cash) + short(s.cash);
-  // A land that was dear because x needed it for a color is not handed to them for less right after. The price
-  // fades over the next rounds, and then only the table as it is counts.
+  // No land goes for much less than its price, or than the loan on it when cash is short. The last one of a color costs
+  // more, and none goes for less than the bot has just paid for it.
+  // What it paid fades over the next rounds, and then only the table as it is counts.
   const cap = (h, x) => {
-    if (!mind.paid || full(h, x) <= full(g, x) || full(h, i) > full(g, i)) return Infinity;
-    const key = landsOf(g, i).filter(at => mind.paid[at] && ownerOf(h, at) === x && b[at].t === 'street' && members(h, b[at].set).every(y => ownerOf(h, y) === x));
-    const floor = key.reduce((sum, at) => sum + mind.paid[at].n * Math.min(1, Math.max(0, 1 - (g.round - mind.paid[at].round - 1) / FADE)), 0);
-    if (!floor) return Infinity;
+    const gone = landsOf(g, i).filter(at => ownerOf(h, at) === x);
+    if (!gone.length || full(h, i) > full(g, i)) return Infinity;
+    const floor = gone.reduce((sum, at) => {
+      const last = b[at].t === 'street' && members(h, b[at].set).every(y => ownerOf(h, y) === x); // completes a color for them
+      const paid = mind.paid?.[at], list = b[at].price * (last ? 1 + .5 * Math.min(1, L.sight) : (g.lands[at].mortgaged ? .5 : 1) * (s.cash < Math.max(keep, 150) ? .5 : .9));
+      return sum + Math.max(list, paid ? paid.n * Math.min(1, Math.max(0, 1 - (g.round - paid.round - 1) / FADE)) * Math.min(1, L.sight) : 0);
+    }, 0);
     const rest = copy(h); // the deal without those lands and without the cash
-    for (const at of key) rest.lands[at].owner = i;
+    for (const at of gone) rest.lands[at].owner = i;
     rest.seats[i].cash = s.cash; rest.seats[x].cash = g.seats[x].cash;
-    return h.seats[i].cash - s.cash + change(rest, i) + FAIR - floor * Math.min(1, L.sight);
+    return h.seats[i].cash - s.cash + change(rest, i) + FAIR - floor;
   };
   const gain = (h, x) => Math.min(worth(h, x), cap(h, x));
   if (g.phase === 'trade') {
     const { from, give, get, replies } = g.trade, h = deal(from, i, give, get);
-    const mine = gain(h, from) + (give.passes - get.passes) * 40;
-    if (mine >= FAIR * L.sight) return say({ t: 'accept' }, 2200);
-    // A better player names the price that would do.
-    const ask = Math.ceil((FAIR - mine) / 10) * 10;
-    if (sharp && !replies && mine > -350 && get.lands.length && give.cash + ask <= g.seats[from].cash) return say({ t: 'trade', to: from, give: { ...get, cash: Math.max(0, get.cash - give.cash - ask) }, get: { ...give, cash: Math.max(0, give.cash + ask - get.cash) } }, 3000);
-    return say({ t: 'decline' }, 2000);
+    const mine = gain(h, from) + (give.passes - get.passes) * 40, net = give.cash - get.cash;
+    // Talks about the same lands. Asking over and over makes the bot a little firmer, so its lowest price can't be felt out.
+    const topic = `${from}:${get.lands}`, now = `${g.rolls} ${g.offers} ${replies}`, old = mind.talks?.[topic], talk = old && g.round - old.round <= 4 ? old : { n: 0 };
+    if (talk.now === now) return say(talk.move, 2000); // asked to think again about the very same offer
+    const price = [...give.lands, ...get.lands].reduce((n, at) => n + b[at].price, 0), same = talk.give === `${give.lands}`;
+    if (mine >= FAIR * L.sight + Math.min(.2, .04 * talk.n) * price * Math.min(1, L.sight) || (same && net >= talk.ask && mine >= 0)) return say({ t: 'accept' }, 2200);
+    let move = { t: 'decline' }, ask = same ? talk.ask : undefined, extra = talk.extra;
+    // A better player names a price, but never the lowest one: it starts well above and comes down in uneven steps.
+    const least = net + FAIR - mine, size = least < 0 ? -least * .7 : Math.max(least, price * .5), purse = g.seats[from].cash;
+    if (sharp && !replies && talk.n < 4 && price && -mine < Math.max(350, size) && least < purse) {
+      extra = Math.max(.08, talk.extra ? talk.extra * (.5 + .35 * Math.random()) : .35 + .3 * Math.random());
+      const next = Math.min(least + size * extra, least + (purse - least) * (.6 + .4 * Math.random()), (ask ?? Infinity) - 10), n = Math.ceil(next / 10) * 10;
+      if (n > net && n >= least && n <= purse && -n <= s.cash) {
+        ask = n;
+        move = { t: 'trade', to: from, give: { ...get, cash: Math.max(0, -n) }, get: { ...give, cash: Math.max(0, n) } };
+      }
+    }
+    (mind.talks ??= {})[topic] = { n: talk.n + 1, round: g.round, give: `${give.lands}`, now, move, ask, extra };
+    return say(move, move.t === 'trade' ? 3000 : 2000);
   }
   if (g.phase === 'debt') {
     const move = raisable(g, i) >= g.debts[0].n ? raise() : null;

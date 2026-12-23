@@ -462,9 +462,32 @@ test('a bot with far more cash blocks a rival\u2019s last land, once little land
   assert.deepEqual(think(g, 1, LEVELS[5], mind).move, { t: 'bid', n: 730 });
   g.seats[1].cash = 707; g.lands[at] = { owner: 1, houses: 0, mortgaged: false }; g.auction = null; g.phase = 'trade';
   g.seats[0].cash = 1000;
-  const answer = cash => { g.trade = { from: 0, to: 1, give: { cash, lands: [], passes: 0 }, get: { cash: 0, lands: [at], passes: 0 }, replies: 1 }; return think(g, 1, LEVELS[5], mind).move.t; };
+  const answer = cash => { g.offers++; g.trade = { from: 0, to: 1, give: { cash, lands: [], passes: 0 }, get: { cash: 0, lands: [at], passes: 0 }, replies: 1 }; return think(g, 1, LEVELS[5], mind).move.t; };
   assert.equal(answer(510), 'decline'); assert.equal(answer(720), 'decline'); assert.equal(answer(900), 'accept');
-  g.round += 12; assert.equal(answer(600), 'accept', 'later on only the table counts');
+  g.round += 12; g.seats[0].cash = 1400;
+  const least = () => { for (let n = 0; ; n += 10) { mind.talks = {}; if (answer(n) === 'accept') return n; } };
+  const later = least(); g.seats[1].cash = 1437; mind.paid[at].round = g.round;
+  assert.ok(least() >= 730 && later !== least(), 'later on only the table counts');
+});
+test('counter offers come down unevenly and never show the lowest price', () => {
+  let same = 0;
+  for (let n = 0; n < 40; n++) {
+    const g = game(4, { sale: 'choose' }), at = G.members(g, 'orange')[0], mind = newMind('builder');
+    G.members(g, 'orange').forEach((x, k) => { g.lands[x] = { owner: k ? 0 : 1, houses: 0, mortgaged: false }; });
+    g.phase = 'trade'; g.seats.forEach(s => { s.cash = 3000; });
+    const say = (cash, m = mind, replies = 0) => { g.offers++; g.trade = { from: 0, to: 1, give: { cash, lands: [], passes: 0 }, get: { cash: 0, lands: [at], passes: 0 }, replies }; return think(g, 1, LEVELS[5], m).move; };
+    const list = [];
+    for (let x; (x = say(300)).t === 'trade';) list.push(x.get.cash);
+    assert.ok(list.length >= 2 && list.length <= 4, `${list}`);
+    assert.ok(list.every((x, k) => !k || x < list[k - 1]), 'always lower');
+    const least = (() => { for (let c = 300; ; c += 10) if (say(c, newMind('builder'), 1).t === 'accept') return c; })();
+    assert.ok(list.at(-1) > least, 'the lowest price stays secret');
+    const fresh = newMind('builder'), ask = say(300, fresh).get.cash;
+    assert.equal(say(ask, fresh).t, 'accept', 'what it asked for is good enough');
+    g.offers--; assert.equal(say(300, fresh).t, think(g, 1, LEVELS[5], fresh).move.t);
+    same += list[0] === ask;
+  }
+  assert.ok(same < 20, 'the first price differs from talk to talk');
 });
 test('bots bid on land they do not need, and make a rival pay for the last land of a color', () => {
   const top = (level, set, held) => { // the bid at which three bots stop bidding against player 0
