@@ -416,3 +416,24 @@ test('bots pace their bids when all land is auctioned', () => {
   assert.ok(mean(1500) > .8 && mean(1500) < 2.2, String(mean(1500)));
   assert.ok(mean(500) < mean(1500) * .8, 'less cash in the game, lower bids');
 });
+
+test('bots bid on land they do not need, and make a rival pay for the last land of a color', () => {
+  const top = (level, set, held) => { // the bid at which three bots stop bidding against player 0
+    const g = game(4, { sale: 'auction' }), lands = G.members(g, set), at = lands.at(-1), minds = g.seats.map(() => ({ ...newMind('builder'), nerve: 0, taste: Object.fromEntries(G.SETS.map(s => [s, 0])) }));
+    if (held) for (const x of lands.slice(0, -1)) g.lands[x] = { owner: 0, houses: 0, mortgaged: false };
+    g.seats.forEach(s => { s.cash = 900; });
+    g.phase = 'auction'; g.auction = { at, bid: 0, by: 0, outs: [], bids: 0 };
+    for (let raised = true; raised;) {
+      raised = false;
+      for (const i of [1, 2, 3]) if (G.canBid(g, i)) {
+        const x = think(g, i, LEVELS[level], minds[i]);
+        if (x) { raised ||= x.move.t === 'bid'; G.act(g, i, x.move); }
+      }
+      if (raised && !(raised = G.act(g, 0, { t: 'bid', n: g.auction.bid + 10 }))) break;
+    }
+    return g.auction.bid;
+  };
+  const price = G.board(game(4))[G.members(game(4), 'orange').at(-1)].price;
+  assert.ok(top(5, 'orange', true) > top(5, 'orange', false) * 1.2, 'they drive the price up');
+  for (const level of [1, 3, 5]) assert.ok(top(level, 'orange', false) >= price / 2, 'at least the mortgage value');
+});

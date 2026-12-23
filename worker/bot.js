@@ -18,6 +18,7 @@ export const newMind = style => ({ style, asked: -9, refused: {}, nerve: +(Math.
 
 const LAND = .028; // how often a visitor's turn ends on a given square
 const FAIR = 25;   // what a trade must bring to be worth the trouble
+const PUSH = .65;  // how much of a land's worth to a rival a bot makes them pay
 const BONUS = { station: [0, 30, 110, 300, 600], utility: [0, 0, 60, 160], sight: [0, 20, 90, 220] };
 
 // What owning a whole area adds to the price of its lands: rent with three houses for the rest of
@@ -93,11 +94,13 @@ export function think(g, i, traits, mind = newMind()) {
   const say = (move, ms) => ({ move, ms: Math.round(ms * (.8 + Math.random() * .5)) });
 
   // Worth of an unowned land, with the cash that is left after paying for it, and of keeping it from whoever wants it most.
-  const landWorth = at => {
-    const cost = Math.max(b[at].price, g.auction?.bid ?? 0);
-    const given = x => { const h = copy(g), paid = Math.min(cost, g.seats[x].cash); h.lands[at] = { owner: x, houses: 0, mortgaged: false }; h.seats[x].cash -= paid; return change(h, x) + paid; };
-    return given(i) + envy * Math.max(0, ...alive(g).filter(x => x !== i).map(x => given(x) - b[at].price));
+  const given = (at, x) => {
+    const h = copy(g), paid = Math.min(Math.max(b[at].price, g.auction?.bid ?? 0), g.seats[x].cash);
+    h.lands[at] = { owner: x, houses: 0, mortgaged: false };
+    h.seats[x].cash -= paid;
+    return change(h, x) + paid;
   };
+  const landWorth = at => given(at, i) + envy * Math.max(0, ...alive(g).filter(x => x !== i).map(x => given(at, x) - b[at].price));
   const least = list => list.sort((x, y) => x[1] - y[1])[0]?.[0];
   // The cheapest way to raise cash: spare lands first, then houses, then lands of full areas.
   const raise = () => {
@@ -116,6 +119,18 @@ export function think(g, i, traits, mind = newMind()) {
     // When all land is auctioned, better players pace their bids so that the money lasts.
     if (g.sale === 'auction') limit *= 1 - (1 - pace(g, mind.nerve ?? 0)) * Math.min(1, L.sight);
     limit = Math.min(s.cash, limit - short(s.cash - limit) * .6);
+    // Mortgaging gives the loan right back, so up to that price a land costs nothing, wanted or not. With cash
+    // to spare it is worth a little more.
+    const loan = loanOf(b[at]);
+    limit = Math.max(limit, Math.min(s.cash, Math.max(loan, Math.min(s.cash - keep, loan * (1.2 + .1 * (mind.nerve ?? 0))))));
+    // The last land that a rival needs for a color: make them pay for it, up to a part of what it is worth to
+    // them, or keep it from them. Only while they lead; when someone else does, that one is already in the way.
+    const rival = b[at].t === 'street' ? alive(g).find(x => x !== i && members(g, b[at].set).every(y => y === at || ownerOf(g, y) === x)) : undefined;
+    if (rival !== undefined && !g.auction.outs.includes(rival)) {
+      const dear = Math.min(given(at, rival), g.seats[rival].cash) * PUSH * Math.min(1, L.sight * 1.4), push = Math.min(s.cash, dear - short(s.cash - dear) * .6);
+      if (by === rival) limit = Math.max(limit, push);
+      else if (by !== null && push - bid >= MIN_RAISE && limit - bid < MIN_RAISE) return null; // waits for the rival's next bid
+    }
     const gap = limit - bid;
     if (gap < MIN_RAISE) return say({ t: 'fold' }, 900 + Math.random() * 900);
     const step = by === null ? Math.max(MIN_RAISE, Math.round(b[at].price * .04) * 10) : gap > 150 ? 50 : gap > 50 ? 20 : MIN_RAISE;
