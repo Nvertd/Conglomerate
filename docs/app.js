@@ -6,6 +6,7 @@ import { TRAITS, LEVELS, TOP, levelOf } from './traits.js';
 import { ICONS } from './icons.js';
 import { GAMES_URL, REPORT_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, ROLL_MS, FLY_MS, CARD_MS, walkMs } from './room.js';
+import { keepBarShrunk, barShowing } from './addressbar.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
@@ -61,6 +62,8 @@ const HOUSE = '<path d="M3.500 11.500 12 4l8.500 7.500M6 9.500V20h12V9.500M10 20
 const DICE = '<rect x="4" y="4" width="16" height="16" rx="3.500"/><path d="M9 9v.01M15 9v.01M12 12v.01M9 15v.01M15 15v.01"/>';
 const ROBOT = '<path d="M12 8V4.500M9.500 13v1M14.500 13v1M2.500 12v3M21.500 12v3"/><rect x="5.500" y="8" width="13" height="11" rx="2.500"/>';
 const HISTORY = '<path d="M3.500 12a8.500 8.500 0 1 0 2.800-6.300L3.500 8.200M3.500 3.500v4.700h4.700M12 7.500V12l3 2"/>';
+// A hand that swipes up, leaving a trail.
+const SWIPE = '<svg viewBox="0 0 96 120"><path class="trail" pathLength="1" d="M42 92V22"/><path class="tipend" d="M30 32 42 20l12 12"/><g class="hand"><path d="M36 78V50a6 6 0 0 1 12 0v18l17 4.500a8 8 0 0 1 5.800 9.300L67.500 97a10 10 0 0 1-9.800 8H45a12 12 0 0 1-9.600-4.800L24.500 86a5.500 5.500 0 0 1 8.200-7.300z"/></g></svg>';
 const GEAR = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
 const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
@@ -112,14 +115,13 @@ function languageButton() {
   box.append(b);
   return box;
 }
-// Full screen hides the browser's bars. iPhones allow it for videos only, so there the button tells how to put
-// the game on the Home Screen, where it opens without bars.
+// Full screen, where the browser allows it. iPhones do not; there, swipeTip helps instead. Opened from the Home
+// Screen there are no browser bars, so no button either.
 const FULL = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', UNFULL = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
 const root = document.documentElement;
 const goFull = root.requestFullscreen ?? root.webkitRequestFullscreen, noFull = document.exitFullscreen ?? document.webkitExitFullscreen;
-const canFull = !!goFull && !!(document.fullscreenEnabled ?? document.webkitFullscreenEnabled);
+const canFull = !!goFull && !!(document.fullscreenEnabled ?? document.webkitFullscreenEnabled) && !/iPhone|iPod/.test(navigator.userAgent);
 const isFull = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
-const onApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const asApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 function paintFull(b) {
   b.replaceChildren(icon(isFull() ? UNFULL : FULL));
@@ -127,17 +129,12 @@ function paintFull(b) {
 }
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.fullbtn').forEach(paintFull));
 function fullButton() {
-  if (asApp() || !(canFull || onApple)) return '';
+  if (asApp() || !canFull) return '';
   const b = el('button.link.iconbtn.fullbtn', { type: 'button', onclick: async () => {
-    if (!canFull) return homeScreenTip();
     try { await (isFull() ? noFull.call(document) : goFull.call(root)); } catch { /* the browser said no */ }
   } });
   paintFull(b);
   return b;
-}
-function homeScreenTip() {
-  dialog(el('h2', {}, t('homeScreen')), el('p', {}, t('homeScreenHow')), state ? el('p.muted', {}, t('homeScreenRoom')) : '',
-    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 function themeButton() {
   const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
@@ -383,13 +380,13 @@ function quit(error) {
 }
 // Everything about this game in one place. Ending and leaving still ask first.
 // It closes by itself when the border has drained.
-const SETTINGS_MS = 2500;
+const SETTINGS_MS = 3250;
 function settings() {
   const option = (path, label, run) => close => el('button.btn.option', { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
   const d = dialog(el('h2', {}, t('settings')), close => el('.options', {},
     option(SIGNAL, t('connInfo'), connInfo)(close),
     state.you === state.host && state.game && state.game.phase !== 'over' && option(STOP, t('endGame'), endGame)(close),
-    option(EXIT, t('leave'), leave)(close)),
+    option(EXIT, t('leave'), leave)(close)), el('small.muted.build', {}, `build ${BUILD}`),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
   d.classList.add('settings');
   const ring = el('span.countdown', { ariaHidden: 'true' });
@@ -464,7 +461,17 @@ function qr() {
   return box;
 }
 
-const screen = node => { table?.stop(); table = null; document.querySelector('dialog.settings')?.close(); $app.replaceChildren(node); };
+let tipped = null; // the game that swipeTip was shown for
+function screen(node) {
+  table?.stop();
+  table = null;
+  // Someone joining or a changed setting redraws the room; Settings stays open through that.
+  if (!(node.matches('.lobby') && $app.querySelector('.lobby'))) document.querySelector('dialog.settings')?.close();
+  $app.replaceChildren(node);
+  const playing = node.matches('.game');
+  if (!playing) tipped = null;
+  keepBarShrunk(playing);
+}
 
 // ---- Home ------------------------------------------------------------------
 // Takes the button away once its time is up or everyone has left the room.
@@ -610,7 +617,7 @@ function lobby() {
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
+    el('button.link.iconbtn', { type: 'button', title: t('settings'), ariaLabel: t('settings'), onclick: settings }, icon(GEAR)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
     el('.half', {}, el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY)))),
@@ -648,7 +655,7 @@ const spot = at => {
 function buildTable(g) {
   const T = { no: g.no, step: null, people: [], squares: [], tokens: [], look: null, hover: null, mode: null, draft: null, lands: null, timers: new Set() }, squares = board(g);
   T.after = (ms, fn) => { const id = setTimeout(() => { T.timers.delete(id); if (table === T) fn(); }, ms); T.timers.add(id); };
-  T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearTimeout(T.asking); };
+  T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearTimeout(T.asking); T.closeTip?.(); };
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
   T.mine = mineAt;
   T.squares = squares.map((sq, at) => {
@@ -699,7 +706,42 @@ function buildTable(g) {
     el('.table', {}, T.board, el('.side.of' + n, {}, [...T.people].sort((a, b) => a.order - b.order).map(P => P.root))), T.info);
   screen(T.view);
   fitNames(T);
+  if (tipped !== g.no && barShowing()) T.closeTip = swipeTip();
+  tipped = g.no;
   return T;
+}
+// On iPhones only a finger can shrink the address bar. This asks for that swipe when the table opens
+// with the bar showing. The swipe goes through to the page, and the window leaves as it starts.
+const SWIPE_MS = 4000, SWIPED = 10; // ms, px
+function swipeTip() {
+  const ring = el('span.countdown', { ariaHidden: 'true' }), hand = el('.swipehand', { ariaHidden: 'true' });
+  ring.innerHTML = '<svg><rect pathLength="1"/></svg>';
+  ring.style.setProperty('--ms', SWIPE_MS + 'ms');
+  hand.innerHTML = SWIPE;
+  const tip = el('.swipetip', { role: 'status' }, el('.swipebox', {}, hand, el('h2', {}, t('swipeUp')), el('p.muted', {}, t('swipeWhy')), ring));
+  const listening = new AbortController(), { signal } = listening, top = scrollY;
+  let touching = false, startY = 0;
+  const leave = () => { tip.style.pointerEvents = 'none'; setTimeout(() => tip.remove(), 200); };
+  const close = () => {
+    if (signal.aborted) return;
+    listening.abort();
+    clearTimeout(timer);
+    tip.classList.add('gone');
+    // It must stay under the finger until that lifts. Otherwise the page never hears that it did,
+    // and the swipe can land on the table below instead of the page.
+    if (!touching) leave();
+  };
+  const timer = setTimeout(close, SWIPE_MS);
+  tip.addEventListener('touchstart', e => { touching = true; startY = e.touches[0].clientY; }, { passive: true });
+  tip.addEventListener('touchmove', e => { if (startY - e.touches[0].clientY > SWIPED) close(); }, { passive: true });
+  for (const type of ['touchend', 'touchcancel']) tip.addEventListener(type, e => {
+    touching = e.touches.length > 0;
+    if (signal.aborted && !touching) leave();
+  }, { passive: true });
+  addEventListener('scroll', () => { if (scrollY - top > SWIPED) close(); }, { signal, passive: true });
+  addEventListener('resize', () => { if (!barShowing()) close(); }, { signal });
+  document.body.append(tip);
+  return close;
 }
 // Long names get smaller letters, so that no word breaks and nothing leaves its square. Squares and letters
 // grow together, so once is enough.

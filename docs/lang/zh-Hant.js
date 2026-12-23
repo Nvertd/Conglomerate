@@ -1,7 +1,7 @@
 // 繁體中文
 export default {
   sep: '、', money: '${n}', title: 'Conglomerate', tagline: '一條街一條街，買下整座城市。', madeBy: '經濟規則靈感來自大富翁（Monopoly），源自 Lizzie Magie 的 The Landlord\u2019s Game。\n由 {maker} 與 {claude} 製作',
-  goFull: '全螢幕', exitFull: '結束全螢幕', homeScreen: '加入主畫面', homeScreenHow: 'iPhone 的瀏覽器無法全螢幕。請點瀏覽器的「分享」按鈕，再選「加入主畫面」，可能需要往下捲動或顯示更多選項。之後從主畫面開啟遊戲。', homeScreenRoom: '請在兩局之間進行。從主畫面開啟時會重新開始，不會保留你的名字和這個房間的座位。',
+  goFull: '全螢幕', exitFull: '結束全螢幕', swipeUp: '向上滑動', swipeWhy: '可隱藏網址列',
   toLight: '切換為淺色模式', toDark: '切換為深色模式', language: '語言',
   yourName: '你的名字', namePlaceholder: '名字', nameRule: '英文字母與數字，最多 {n} 個字', randomName: '隨機名字', changePicture: '更換照片', removePicture: '移除照片',
   createRoom: '建立房間', roomCode: '房間代碼', join: '加入', joinRoom: '加入房間 {code}', backTo: '回到房間 {code}',
@@ -164,7 +164,7 @@ export default {
   },
   changeLog: '更新紀錄',
   changes: {
-    '2026-12-23': ['全螢幕按鈕', '機器人更懂得運用資金', '七種語言', '玩家圖示不再擋住房屋', '每條街都有自己的價格和租金'],
+    '2026-12-23': ['iPhone 畫面更大：向上滑動可隱藏網址列', '全螢幕按鈕', '機器人更懂得運用資金', '七種語言', '玩家圖示不再擋住房屋', '每條街都有自己的價格和租金'],
     '2026-12-22': ['「只有土地」棋盤加入地標', '直接在棋盤上蓋房、賣房和抵押', '點選土地就能交易', '八座城市的棋盤', '第一個版本'],
   },
   rules: [

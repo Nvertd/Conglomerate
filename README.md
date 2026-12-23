@@ -26,6 +26,7 @@ Durable Object per room rolls the dice and checks every move.
 | `docs/room.js` | The referee: players, turns, timing |
 | `docs/net.js` | Connection to the server |
 | `docs/app.js`, `docs/style.css`, `docs/icons.js` | Interface and drawings |
+| `docs/addressbar.js` | Keeps the address bar small on iPhones while playing |
 | `docs/strings.js` | English text and the choice of language |
 | `docs/lang/` | The other languages, one file each, loaded when needed |
 | `docs/traits.js` | What makes a bot good or bad, and the five levels |
