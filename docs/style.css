@@ -510,22 +510,20 @@ dialog dt { font-weight: 800; }
   .offerbox .chip { font-size: .75rem; min-height: 26px; padding: 0 6px 0 4px; gap: 4px; }
   .offerbox .pname { font-size: .8125rem; } .offerbox .wperson { gap: 5px; } .offerbox .avatar { --s: 20px; } .offerbox .sum { font-size: 1rem; }
   .side, .side[class*="of"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; align-content: start; }
-  .side:not(.of2) .person:not(.self) .idline { flex-wrap: wrap; row-gap: 0; }
-  .side:not(.of2) .person:not(.self) .cash { flex-basis: 100%; margin: 0; }
-  .side:not(.of2) .person:not(.self) .who2 { flex: 1 1 0; }
+  /* Two equal columns: the name on its own line, the cash at the right below it. */
+  .side:not(.of2) .idline { flex-wrap: wrap; row-gap: 0; }
+  .side:not(.of2) .who2 { flex: 1 0 100%; }
+  .side:not(.of2) .cash { margin-inline-start: auto; }
   .p-trade .status b { font-size: .9375rem; }
   .answers .btn .mark { margin: 0; width: 17px; height: 17px; } .p-trade .prompt .answers .btn { display: grid; justify-items: center; gap: 1px; min-width: 66px; min-height: 42px; padding: 3px 6px; font-size: .75rem; line-height: 1.15; }
   .p-trade .prompt .row { flex-wrap: nowrap; gap: 6px; }
-  .side.of4 .person:last-child .who2, .side.of6 .person:last-child .who2 { flex: 0 1 auto !important; }
-  .side.of4 .person:last-child .cash, .side.of6 .person:last-child .cash { flex-basis: auto !important; margin-inline-start: auto !important; }
-  .side .self, .side.of2 .person { grid-column: 1 / -1; }
-  .side.of4 .person:last-child, .side.of6 .person:last-child { grid-column: 1 / -1; }
+  .side.of2 .person { grid-column: 1 / -1; }
   .person { padding: 7px 8px; gap: 6px; border-radius: 12px; }
   .who2 .avatar { --s: 26px; } .who2 { gap: 6px; }
   .name { font-size: .875rem; }
   .cash { font-size: 1.0625rem; }
   .idline { gap: 5px; min-height: 28px; }
-  .lands { --h: 12px; gap: 3px; } .self .lands { --h: 18px; gap: 5px; } .group { gap: 1.5px; } .mini { border-radius: 3px; }
+  .lands { --h: 12px; gap: 3px; } .side.of2 .self .lands { --h: 18px; gap: 5px; } .side:not(.of2) .self .lands { --h: 12px; } .group { gap: 1.5px; } .mini { border-radius: 3px; }
   dialog { padding: 20px; }
   .segment.cities button, .segment.even button { font-size: .875rem; padding: 0 4px; }
   .qr { width: 124px; }

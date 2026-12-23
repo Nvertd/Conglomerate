@@ -841,7 +841,10 @@ document.addEventListener('pointerdown', e => {
   held = false;
   const about = table && !table.info.contains(e.target) && !e.button && aboutAt(e);
   const P = !about && e.pointerType !== 'mouse' && table?.view.classList.contains('tight') && table.people.find(P => P.root.contains(e.target));
-  if (P) holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held = true; peek(P); }, HOLD_MS) };
+  if (P) {
+    peek(P); // at once; only a long hold is no longer a tap
+    holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held = true; }, HOLD_MS) };
+  }
   if (!about) return;
   holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
     if (!table || !about.by().isConnected) return;
