@@ -8,6 +8,7 @@ import { GAMES_URL, REPORT_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, ROLL_MS, FLY_MS, CARD_MS, OUT_MS, walkMs } from './room.js';
 import { entryName, logFile, githubLink } from './debuglog.js';
 import { keepBarShrunk, barShowing } from './addressbar.js';
+import './tips.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update

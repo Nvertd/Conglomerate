@@ -26,6 +26,7 @@ Durable Object per room rolls the dice and checks every move.
 | `docs/room.js` | The referee: players, turns, timing |
 | `docs/net.js` | Connection to the server |
 | `docs/app.js`, `docs/style.css`, `docs/icons.js` | Interface and drawings |
+| `docs/tips.js` | Labels that show at once on hover, for anything with a title |
 | `docs/debuglog.js` | Debug mode's log entries and the files made from them |
 | `docs/addressbar.js` | Keeps the address bar small on iPhones while playing |
 | `docs/strings.js` | English text and the choice of language |
