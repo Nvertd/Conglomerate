@@ -1260,6 +1260,8 @@ function drawTable() {
   });
   if (first) {
     fit(T);
+    // Where even that is too long, start at the board, which stands last on narrow screens.
+    if (narrow.matches) { const page = root.classList.contains('barroom') ? T.view : root; page.scrollTop = page.scrollHeight; }
     // Letters that load late, or a mark beside a name, can change the height.
     T.sizes = new ResizeObserver(() => fit(T));
     T.sizes.observe(T.people[0].root.parentNode);
