@@ -471,8 +471,8 @@ dialog dt { font-weight: 800; }
   .tool .icon { display: grid; }
   .tool > .mark { display: block; width: 22px; height: 22px; }
   .tool, .top .iconbtn { min-width: 40px; display: grid; place-items: center; }
-  .table { padding: 0 6px max(8px, env(safe-area-inset-bottom)); gap: 8px; grid-template-columns: minmax(0, 1fr); align-content: space-between; }
-  .side { order: -1; } /* the board stands at the bottom, near the thumbs */
+  .table { padding: 0 6px max(8px, env(safe-area-inset-bottom)); gap: 8px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .side { order: -1; } /* players first, the board right below them */
   .board { max-width: calc(100dvh - 300px); min-width: min(100%, 340px); margin: 0 auto; }
   .board { --ring: minmax(0, 1.5fr) repeat(9, minmax(0, 1fr)) minmax(0, 1.5fr); }
   .board .sq.sq { padding: 0; }

@@ -178,7 +178,7 @@ export const STRINGS = {
       ['Areas', 'Each color is an area of the city. Own all of it to double the empty rent and to build houses, evenly across its lands. After four houses comes a tower.'],
       ['Stations and utilities', 'Stations charge more for each one you own. A utility charges 4 times the dice, 10 times if you own two, and 16 times with three.'],
       ['Landmarks', 'Only on the Land only board. A landmark charges $5 for every land its owner has, $10 with two landmarks and $15 with all three.'],
-      ['Build and mortgage', 'On your turn, before or after you roll, press Build, Sell or Mortgage, then tap yellow lands. Hold a land to see its card, which has the same buttons. Houses sell for half. Mortgaged land earns no rent, and paying it off costs 10% more.'],
+      ['Build and mortgage', 'On your turn, before or after you roll, press Build, Sell or Mortgage, then tap yellow lands. The card of a land has the same buttons. Houses sell for half. Mortgaged land earns no rent, and paying it off costs 10% more.'],
       ['Trade', 'On your turn, tap Trade, then the lands to swap, yours and theirs. Add cash if you like.'],
       ['Jail', 'Roll doubles, pay $50 or use a pass. After three tries you pay and move on.'],
       ['Debt', 'If you can\u2019t pay, sell, mortgage or trade. If that isn\u2019t enough you are bankrupt, and whoever you owe gets it all.'],

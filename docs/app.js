@@ -790,10 +790,11 @@ function deals(at) {
 }
 // Details show on hover with a mouse, and after a tap everywhere. A tap keeps them open.
 // by is the node that they must not cover.
+// While choosing, a tap on a yellow land acts at once instead.
+const tapActs = at => !!table.mode && !table.missing.length && canPick[table.mode](state.game, table.mine, at);
 function look(at, by) {
-  const g = state.game, { mode, mine } = table;
-  // While choosing, a tap on a yellow land acts at once. Holding it shows the card instead.
-  if (mode && !table.missing.length && canPick[mode](g, mine, at)) {
+  const g = state.game, { mode } = table;
+  if (tapActs(at)) {
     if (mode === 'trade') return pickLand(at);
     table.look = null;
     drawInfo();
@@ -806,7 +807,7 @@ function look(at, by) {
 const aboutAt = e => { for (let n = e.target; n && n !== document; n = n.parentNode) if (n.about) return n.about; return null; };
 function hover(at) {
   if (at?.tapOnly) at = null; // cards in the middle appear under the mouse by themselves
-  if (!table || table.hover === at) return;
+  if (!table || pressed || table.hover === at) return; // a finger on a land decides by itself
   table.hover = at;
   drawInfo();
 }
@@ -814,9 +815,10 @@ document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' &&
 document.documentElement.addEventListener('pointerleave', () => hover(null));
 document.addEventListener('focusin', e => { if (e.target.matches?.(':focus-visible') && !table?.info.contains(e.target)) hover(aboutAt(e)); });
 document.addEventListener('focusout', () => hover(null));
-// Holding a land shows its card, whatever a tap would do. The tap that ends the hold does nothing.
+// A finger on a land shows its card at once. Lifted quickly, that was a tap, which keeps the card open;
+// after a hold the card closes. Where a tap acts, the card waits until it is a hold. A mouse has hover and click.
 const HOLD_MS = 400;
-let holding = null, held = false;
+let holding = null, held = false, pressed = null;
 // Where the lists of lands don't fit on the screen, each opens over the page: while the mouse is on its player,
 // or while a finger holds them.
 function fit(T) {
@@ -845,17 +847,32 @@ document.addEventListener('pointerdown', e => {
     peek(P); // at once; only a long hold is no longer a tap
     holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held = true; }, HOLD_MS) };
   }
-  if (!about) return;
-  holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
-    if (!table || !about.by().isConnected) return;
-    held = true;
-    table.look = { at: about.at, by: about.by };
-    table.hover = null;
+  if (!about || e.pointerType === 'mouse') return;
+  const show = () => {
+    if (!table || !about.by().isConnected || (table.look?.at === about.at && table.look.by() === about.by())) return;
+    table.look = null;
+    table.hover = about;
     drawInfo();
-  }, HOLD_MS) };
+  };
+  const waits = tapActs(about.at);
+  pressed = about;
+  if (!waits) show();
+  holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held = true; if (waits) show(); }, HOLD_MS) };
 });
+function lift(e) {
+  letGo();
+  if (e.pointerType === 'mouse') return;
+  peek(null);
+  const about = pressed;
+  pressed = null;
+  if (!about || !table) return;
+  if (held || e.type === 'pointercancel') {
+    table.look = table.hover = null;
+    drawInfo();
+  } else setTimeout(() => { if (table?.hover === about) hover(null); }, 60); // the click that follows pins the card first
+}
 document.addEventListener('pointermove', e => { if (holding && Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > 10) letGo(); });
-for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, e => { letGo(); if (e.pointerType !== 'mouse') peek(null); });
+for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, lift);
 document.addEventListener('click', e => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('contextmenu', e => { if (table && (aboutAt(e) || e.target.closest('.tight .person'))) e.preventDefault(); }); // a long press on a phone
 // A tap anywhere else, or Escape, closes it.

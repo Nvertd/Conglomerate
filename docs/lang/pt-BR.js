@@ -174,7 +174,7 @@ export default {
     ['Áreas', 'Cada cor é uma área da cidade. Com a área inteira, o aluguel vazio dobra e você pode construir casas, por igual entre os terrenos. Depois de quatro casas vem uma torre.'],
     ['Estações e serviços', 'As estações cobram mais quanto mais você tiver. Um serviço cobra 4 vezes os dados, 10 vezes se você tiver dois e 16 vezes com três.'],
     ['Pontos turísticos', 'Só no tabuleiro Só terrenos. Um ponto turístico cobra $5 por terreno do dono, $10 com dois pontos turísticos e $15 com os três.'],
-    ['Construir e hipotecar', 'Na sua vez, antes ou depois dos dados, toque em Construir, Vender ou Hipotecar e depois nos terrenos amarelos. Segure um terreno para ver a carta, que tem os mesmos botões. Casas são vendidas pela metade. Terreno hipotecado não rende aluguel, e quitar custa 10% a mais.'],
+    ['Construir e hipotecar', 'Na sua vez, antes ou depois dos dados, toque em Construir, Vender ou Hipotecar e depois nos terrenos amarelos. A carta de cada terreno tem os mesmos botões. Casas são vendidas pela metade. Terreno hipotecado não rende aluguel, e quitar custa 10% a mais.'],
     ['Trocas', 'Na sua vez, toque em Trocar e depois nos terrenos, os seus e os da outra pessoa. Inclua dinheiro se quiser.'],
     ['Cadeia', 'Tire uma dupla, pague $50 ou use um passe. Depois de três tentativas você paga e segue.'],
     ['Dívida', 'Se não puder pagar, venda, hipoteque ou troque. Se não bastar, você vai à falência, e quem ia receber fica com tudo.'],

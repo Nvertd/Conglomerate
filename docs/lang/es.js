@@ -174,7 +174,7 @@ export default {
     ['Zonas', 'Cada color es una zona de la ciudad. Con la zona entera se duplica el alquiler vacío y puedes construir casas, repartidas por igual. Después de cuatro casas viene una torre.'],
     ['Estaciones y servicios', 'Las estaciones cobran más cuantas más tengas. Un servicio cobra 4 veces los dados, 10 veces si tienes dos y 16 veces con tres.'],
     ['Monumentos', 'Solo en el tablero Solo terrenos. Un monumento cobra $5 por cada terreno de su dueño, $10 con dos monumentos y $15 con los tres.'],
-    ['Construir e hipotecar', 'En tu turno, antes o después de tirar, pulsa Construir, Vender o Hipotecar y toca los terrenos amarillos. Mantén pulsado un terreno para ver su carta, que tiene los mismos botones. Las casas se venden a mitad de precio. Un terreno hipotecado no da alquiler, y levantar la hipoteca cuesta un 10% más.'],
+    ['Construir e hipotecar', 'En tu turno, antes o después de tirar, pulsa Construir, Vender o Hipotecar y toca los terrenos amarillos. La carta de cada terreno tiene los mismos botones. Las casas se venden a mitad de precio. Un terreno hipotecado no da alquiler, y levantar la hipoteca cuesta un 10% más.'],
     ['Tratos', 'En tu turno, toca Trato y luego los terrenos, los tuyos y los de la otra persona. Añade dinero si quieres.'],
     ['Cárcel', 'Saca dobles, paga $50 o usa un pase. Tras tres intentos pagas y sigues.'],
     ['Deudas', 'Si no puedes pagar, vende, hipoteca o haz un trato. Si no basta, estás en bancarrota y quien debía cobrar se queda con todo.'],
