@@ -164,7 +164,7 @@ export default {
   },
   changeLog: 'Novidades',
   changes: {
-    '2026-12-23': ['Mais espaço no iPhone: deslize para cima para ocultar a barra de endereço', 'Botão de tela cheia', 'Bots gastam o dinheiro com mais cuidado', 'Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
+    '2026-12-23': ['Telas pequenas: segure um jogador para ver seus terrenos', 'Mais espaço no iPhone: deslize para cima para ocultar a barra de endereço', 'Botão de tela cheia', 'Bots gastam o dinheiro com mais cuidado', 'Sete idiomas', 'Os ícones não cobrem mais as casas', 'Preço e aluguel próprios para cada rua'],
     '2026-12-22': ['Pontos turísticos no tabuleiro Só terrenos', 'Construir, vender e hipotecar no tabuleiro', 'Trocas tocando nos terrenos', 'Oito tabuleiros, um por cidade', 'Primeira versão'],
   },
   rules: [

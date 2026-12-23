@@ -655,7 +655,7 @@ const spot = at => {
 function buildTable(g) {
   const T = { no: g.no, step: null, people: [], squares: [], tokens: [], look: null, hover: null, mode: null, draft: null, lands: null, timers: new Set() }, squares = board(g);
   T.after = (ms, fn) => { const id = setTimeout(() => { T.timers.delete(id); if (table === T) fn(); }, ms); T.timers.add(id); };
-  T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearTimeout(T.asking); T.closeTip?.(); };
+  T.stop = () => { T.timers.forEach(clearTimeout); clearInterval(T.spin); clearTimeout(T.asking); T.closeTip?.(); T.sizes?.disconnect(); };
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
   T.mine = mineAt;
   T.squares = squares.map((sq, at) => {
@@ -696,6 +696,8 @@ function buildTable(g) {
       if (at !== undefined && ownerOf(state.game, at) === i && canPick.trade(state.game, T.mine, at)) pickLand(at);
       else if (partners(state.game).includes(i)) pickPartner(i);
     }, true);
+    P.root.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') peek(P); });
+    P.root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') peek(null); });
     P.order = (i - mineAt + n) % n;
     T.people.push(P);
   });
@@ -815,11 +817,31 @@ document.addEventListener('focusout', () => hover(null));
 // Holding a land shows its card, whatever a tap would do. The tap that ends the hold does nothing.
 const HOLD_MS = 400;
 let holding = null, held = false;
+// Where the lists of lands don't fit on the screen, each opens over the page: while the mouse is on its player,
+// or while a finger holds them. A tap opens the full list.
+function fit(T) {
+  const { view } = T, page = root.classList.contains('barroom') ? view : root;
+  peek(null);
+  view.classList.remove('tight');
+  view.classList.toggle('tight', page.scrollHeight > page.clientHeight + 1);
+}
+function peek(P) {
+  if (!table) return;
+  const tight = table.view.classList.contains('tight');
+  for (const Q of table.people) Q.root.classList.toggle('peek', tight && Q === P);
+  if (!tight || !P) return;
+  const a = P.root.getBoundingClientRect(), s = P.root.parentNode.getBoundingClientRect(), width = Math.min(s.width, 460);
+  P.lands.style.setProperty('--x', Math.min(a.left, s.right - width) - a.left + 'px');
+  P.lands.style.setProperty('--w', width + 'px');
+  P.lands.classList.toggle('under', a.top < P.lands.offsetHeight + 12);
+}
 const letGo = () => { clearTimeout(holding?.timer); holding = null; };
 document.addEventListener('pointerdown', e => {
   letGo();
   held = false;
   const about = table && !table.info.contains(e.target) && !e.button && aboutAt(e);
+  const P = !about && e.pointerType !== 'mouse' && table?.view.classList.contains('tight') && table.people.find(P => P.root.contains(e.target));
+  if (P) holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held = true; peek(P); }, HOLD_MS) };
   if (!about) return;
   holding = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
     if (!table || !about.by().isConnected) return;
@@ -830,14 +852,14 @@ document.addEventListener('pointerdown', e => {
   }, HOLD_MS) };
 });
 document.addEventListener('pointermove', e => { if (holding && Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > 10) letGo(); });
-for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, letGo);
+for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, e => { letGo(); if (e.pointerType !== 'mouse') peek(null); });
 document.addEventListener('click', e => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
-document.addEventListener('contextmenu', e => { if (table && aboutAt(e)) e.preventDefault(); }); // a long press on a phone
+document.addEventListener('contextmenu', e => { if (table && (aboutAt(e) || e.target.closest('.tight .person'))) e.preventDefault(); }); // a long press on a phone
 // A tap anywhere else, or Escape, closes it.
 const unlook = () => { if (table?.look) { table.look = null; drawInfo(); } };
 document.addEventListener('click', e => { if (e.target.isConnected && !aboutAt(e) && !table?.info.contains(e.target)) unlook(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { unlook(); if (table?.mode) setMode(null); } });
-addEventListener('resize', () => { if (table) drawInfo(); });
+addEventListener('resize', () => { if (table) { fit(table); drawInfo(); } });
 function drawInfo() {
   const T = table, about = T.look ?? T.hover;
   T.info.hidden = !about;
@@ -1249,6 +1271,12 @@ function drawTable() {
       P.lands.replaceChildren(...holdings(P.i));
     }
   });
+  if (first) {
+    fit(T);
+    // Letters that load late, or a mark beside a name, can change the height.
+    T.sizes = new ResizeObserver(() => fit(T));
+    T.sizes.observe(T.people[0].root.parentNode);
+  }
   const flowing = moved && !first && ['pay', 'traded'].includes(g.phase) && g.now.moves;
   if (flowing) {
     pay(T, g);

@@ -168,7 +168,7 @@ export const STRINGS = {
     },
     changeLog: 'Change log',
     changes: {
-      '2026-12-23': ['More room on iPhones: swipe up to hide the address bar', 'Full screen button', 'Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
+      '2026-12-23': ['Small screens: hold a player to see their lands', 'More room on iPhones: swipe up to hide the address bar', 'Full screen button', 'Bots spend their money more wisely', 'Seven languages', 'Player icons no longer cover houses', 'Own price and rent for every street'],
       '2026-12-22': ['Land only board with landmarks', 'Build, sell and mortgage on the board', 'Trades by tapping lands', 'Eight city boards', 'First version'],
     },
     rules: [

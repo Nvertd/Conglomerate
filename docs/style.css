@@ -547,6 +547,17 @@ dialog dt { font-weight: 800; }
   .coderow h1 { font-size: 1.875rem; }
 }
 
+/* Where the lists of lands don't fit, each opens over the page (peek in app.js). Hidden ones keep their place
+   for the animations. */
+.tight .side { align-content: start; }
+.tight .side:has(.peek) { z-index: 5; }
+.tight .side .person { grid-template-columns: minmax(0, 1fr); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tight .person > .lands { --h: 20px !important; position: absolute; left: var(--x, 0); bottom: calc(100% + 6px); width: var(--w, 100%); padding: 12px; gap: 5px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--line), 0 14px 40px #0009; visibility: hidden; opacity: 0; transition: opacity .12s; }
+.tight .person > .under { bottom: auto; top: calc(100% + 6px); }
+.tight .person > .lands::before { content: ''; position: absolute; inset: -8px 0; z-index: -1; } /* the mouse can cross the gap */
+.tight .person.peek { z-index: 1; opacity: 1; }
+.tight .person.peek > .lands { visibility: visible; opacity: 1; }
+
 /* ---- iPhones: a tall page behind the table keeps the address bar shrunk (addressbar.js) ---- */
 .barstop { display: none; position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
 .barroom { overscroll-behavior: none; scroll-snap-type: y mandatory; scrollbar-width: none; }
